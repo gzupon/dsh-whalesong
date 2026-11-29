@@ -1,0 +1,65 @@
+{
+  "name": "dsh-fish-memory",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "鱼的记忆：人设 → 记忆卡 → 人格卡 → 性格卡 的封存闭环；用户只读页面、记忆角色独占写入、改一笔就死档；记忆分四层（含逐字回溯）、AUDIT.log 审计流、热度话题、AGENTS.md 最高指令；每 12 小时一轮成长循环并长一岁",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "memory",
+    "persona",
+    "sealed",
+    "long-term-memory",
+    "audit"
+  ],
+  "main": "index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "cordis.example.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check index.js && node --check client.js"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "license": "MIT",
+  "author": "gzupon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gzupon/dsh-fish-memory.git"
+  },
+  "homepage": "https://github.com/gzupon/dsh-fish-memory#readme",
+  "bugs": {
+    "url": "https://github.com/gzupon/dsh-fish-memory/issues"
+  }
+}

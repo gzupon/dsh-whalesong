@@ -1,0 +1,19 @@
+# 运行时数据不进版本库
+node_modules/
+*.log
+*.tmp-*
+
+# 本机状态（插件数据其实在 $DSH_HOME，这里兜底）
+fish-memory/
+trash/
+*.bak-*
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 本地打包产物
+*.tgz
+dist/

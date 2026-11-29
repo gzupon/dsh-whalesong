@@ -1,0 +1,45 @@
+{
+  "_comment": "DSH 开放插件市场（https://dshopen.org/index.json，format 1）的条目模板。把 <...> 换成真实值后，按该索引仓库的提交方式提 PR。sortKeys / labels 由索引站自动计算，不要手填。",
+  "format": 1,
+  "plugin": {
+    "name": "@gzupon/dsh-fish-memory",
+    "title": {
+      "en": "Fish memory",
+      "zh": "鱼的记忆"
+    },
+    "icon": "icons/<hash>.svg",
+    "author": "gzupon",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/gzupon/dsh-fish-memory"
+    },
+    "homepage": "https://github.com/gzupon/dsh-fish-memory#readme",
+    "metadata": {
+      "category": "memory",
+      "keywords": [
+        "memory",
+        "persona",
+        "sealed",
+        "long-term-memory",
+        "audit",
+        "zh-CN"
+      ]
+    },
+    "versions": [
+      {
+        "version": "0.2.0",
+        "source": {
+          "type": "npm",
+          "registry": "https://registry.npmjs.org/"
+        },
+        "engines": {
+          "dsh": ">=0.2.2-rc.5 <0.3.0"
+        }
+      }
+    ],
+    "description": {
+      "en": "A sealed memory layer for DSH: a persona becomes a memory card, a persona card and a character card, all hash-chained and read-only on the page; the memory role is the only writer, and any edited card becomes a dead file. Memories are split into L0 index / L1 facts / L2 recent events / L3 verbatim archive (never injected), with a local ZSET of hot topics, an AUDIT.log action stream, and one growth cycle every 12 hours that ages the persona by one year.",
+      "zh": "给 DSH 一份封存的记忆：人设长成记忆卡、人格卡、性格卡，三张卡哈希链封存、页面只读；只有记忆角色能写，手改即死档。记忆分 L0 线索 / L1 事实 / L2 近期 / L3 逐字归档（永不进上下文），配本地 ZSET 热度话题、AUDIT.log 审计流，每 12 小时一轮成长循环、自传年龄 +1。"
+    }
+  }
+}

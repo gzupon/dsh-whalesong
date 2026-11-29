@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="鱼的记忆">
+  <defs>
+    <linearGradient id="fmBodyGrad" x1="10" y1="14" x2="28" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B8DEF"/>
+      <stop offset="1" stop-color="#8FC6F2"/>
+    </linearGradient>
+  </defs>
+  <path d="M9.5 18 L3 13.2 L4.8 18 L3 22.8 Z" fill="url(#fmBodyGrad)"/>
+  <path d="M10 18 C14 11.6 24.6 11.2 31 18 C24.6 24.8 14 24.4 10 18 Z" fill="url(#fmBodyGrad)"/>
+  <circle cx="26.3" cy="16.2" r="1.15" fill="#1C2B45"/>
+  <g stroke="#F7FBFF" stroke-width="1.5" stroke-linecap="round" opacity="0.92">
+    <path d="M15 15.6 H21.4"/>
+    <path d="M14.6 18 H22"/>
+    <path d="M15.4 20.4 H20.6"/>
+  </g>
+</svg>

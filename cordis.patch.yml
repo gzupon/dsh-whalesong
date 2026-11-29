@@ -1,0 +1,62 @@
+# dsh-fish-memory —— DSH bundle patch
+#
+# 只放「所有人通用」的默认值；**本机路径（归档目录、AGENTS.md）不要写在这里**，
+# 它们属于使用者，应该放在自己 profile 的 cordis.patch.yml（见 cordis.example.yml）。
+# 发布/上传前先确认这个文件里没有任何绝对路径。
+
+- insert:
+    - id: fish-memory
+      name: dsh-fish-memory
+      config:
+        # 状态目录；留空 = $DSH_HOME/fish-memory
+        stateDir: ''
+        # 每 12 小时一跳（毫秒）；0 = 只手动
+        cycleMs: 43200000
+        # gate 至少要几条新事件才接单
+        distillMinEvents: 1
+        # 每天最多产几条观察
+        maxObservationsPerDay: 6
+        # 单条观察字数上限
+        observationMaxChars: 100
+        # 简报里带记忆卡前多少条
+        recallTop: 12
+        # 注入提示词的字数预算
+        injectMaxChars: 6000
+        # 遗忘曲线：每 7 天降一档，30 天后可归档（只改标记、不删原文）
+        decayIntervalDays: 7
+        archiveAfterDays: 30
+        # auto = 规则过了就接单；manual = 只开单不派工
+        acceptMode: auto
+        enabled: true
+        # 模型迟迟没写回时，多久用确定性兜底闭一轮（毫秒）
+        autoFallbackMs: 900000
+        # pending 超过多久算过期（毫秒）
+        maxPendingMs: 21600000
+        # 安静时段（HH:MM，24 小时制）；两个都留空 = 不限制
+        quietFrom: null
+        quietTo: null
+        # 人设种子：只用于第一次建卡；建完就忽略（人设文本也可以放 persona.input.txt）
+        personaSeed: ''
+        # 页面在设置里的排序位置
+        pageOrder: 49
+        # 回收站保留天数：0 = 不自动清（删包一直留在 _trash，手动清）；>0 = 每次启动清掉更早的
+        trashRetentionDays: 0
+        # —— 记忆分层 ——
+        recentEventDays: 3
+        indexLimit: 120
+        # —— L3 逐字归档 ——
+        # 留空 = 落在 <pack>/archive；想放别的盘就填绝对路径（按包分子目录）
+        archiveRoot: ''
+        # 总量上限：120GB，超了按最旧的段删到 90%
+        archiveQuotaBytes: 128849018880
+        # —— 热度话题（本地 ZSET 语义）——
+        topicTtlMs: 604800000
+        topicMax: 500
+        topicMaxPerEvent: 6
+        # —— 最高指令（AGENTS.md）——
+        # 留空 = 关闭。填你工作区 AGENTS.md 的绝对路径就会往里写那一块
+        agentsFile: ''
+        agentsMaxChars: 1200
+        # —— 审计流 ——
+        auditMaxBytes: 2097152
+        auditKeep: 5
