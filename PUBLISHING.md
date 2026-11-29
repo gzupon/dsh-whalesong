@@ -42,16 +42,31 @@ git grep -nE "Users/|:/Jing|\.dsh" -- . | Select-String -NotMatch "cordis.exampl
 
 ## 2. 推到 GitHub
 
+本地已经做完的部分（不用你再动）：
+
+- `origin` 已配好：`https://github.com/gzupon/dsh-fish-memory.git`
+- 分支 `main`，提交作者 `gzupon <gzupon@users.noreply.github.com>`，工作区干净
+- 标签 `v0.2.0` 打在 HEAD 上
+
+**还差两件需要你亲手做的事**：
+
+1. **在 GitHub 上建仓库**（网页 → New repository → 名字 `dsh-fish-memory` → 不要勾初始化 README）。
+   命令行替代：装 GitHub CLI 后 `gh auth login`，再 `gh repo create dsh-fish-memory --public --source . --push`。
+2. **过一次认证**——本机的 GitHub 凭据在 Windows 凭据管理器里
+   （`GitHub - https://api.github.com/gzupon`），但它**要求交互确认**，非交互取不到；
+   SSH key 存在但没被 GitHub 授权（`Permission denied (publickey)`）。
+   所以第一次 `git push` 会弹凭据管理器窗口，点允许即可。
+
 ```powershell
-# 仓库已经在本地初始化并提交好了，只差一个 remote
-git remote add origin https://github.com/gzupon/dsh-fish-memory.git
-git branch -M main
+cd <用户目录>\Documents\deepseek-harness\default-workspace\fish-memory
 git push -u origin main
 git push origin v0.2.0
 ```
 
-如果 `git push` 要密码：先在 GitHub 建一个 **Personal Access Token（repo 权限）**，
-把它当密码用；或者装 GitHub CLI（`winget install GitHub.cli`）后 `gh auth login`。
+不想弹窗就走 SSH：把 `~/.ssh/id_rsa.pub` 加到 GitHub → Settings → SSH keys，
+然后 `git remote set-url origin git@github.com:gzupon/dsh-fish-memory.git` 再推。
+
+> 仓库公开后，README 第一屏建议放一句「这是什么 + 一张设置页截图」。
 
 > 仓库公开后，README 第一屏建议放一句「这是什么 + 一张设置页截图」。
 
