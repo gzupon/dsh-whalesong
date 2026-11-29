@@ -40,33 +40,26 @@ git grep -nE "Users/|:/Jing|\.dsh" -- . | Select-String -NotMatch "cordis.exampl
 `cordis.patch.yml` 里的 `archiveRoot` / `agentsFile` 必须是空串；
 本机真实值应该只存在于你自己的 profile（参考 `cordis.example.yml`）。
 
-## 2. 推到 GitHub
+## 2. 推到 GitHub（已完成 ✅）
 
-本地已经做完的部分（不用你再动）：
+仓库已上线：**https://github.com/gzupon/dsh-fish-memory**
 
-- `origin` 已配好：`https://github.com/gzupon/dsh-fish-memory.git`
-- 分支 `main`，提交作者 `gzupon <gzupon@users.noreply.github.com>`，工作区干净
-- 标签 `v0.2.0` 打在 HEAD 上
+- `main` @ `b79de8e`，标签 `v0.2.0`（annotated，指向同一提交）
+- 49 个文件，远端 `origin/main` 与本地 HEAD 一致
+- CI（`.github/workflows/test.yml`）随 push 自动触发
 
-**还差两件需要你亲手做的事**：
-
-1. **在 GitHub 上建仓库**（网页 → New repository → 名字 `dsh-fish-memory` → 不要勾初始化 README）。
-   命令行替代：装 GitHub CLI 后 `gh auth login`，再 `gh repo create dsh-fish-memory --public --source . --push`。
-2. **过一次认证**——本机的 GitHub 凭据在 Windows 凭据管理器里
-   （`GitHub - https://api.github.com/gzupon`），但它**要求交互确认**，非交互取不到；
-   SSH key 存在但没被 GitHub 授权（`Permission denied (publickey)`）。
-   所以第一次 `git push` 会弹凭据管理器窗口，点允许即可。
+下面这段是当时的操作记录，留档：
 
 ```powershell
-cd <用户目录>\Documents\deepseek-harness\default-workspace\fish-memory
+git remote add origin https://github.com/gzupon/dsh-fish-memory.git
 git push -u origin main
 git push origin v0.2.0
 ```
 
-不想弹窗就走 SSH：把 `~/.ssh/id_rsa.pub` 加到 GitHub → Settings → SSH keys，
-然后 `git remote set-url origin git@github.com:gzupon/dsh-fish-memory.git` 再推。
-
-> 仓库公开后，README 第一屏建议放一句「这是什么 + 一张设置页截图」。
+本机认证的坑（下次换机器会遇到）：`credential.helper=manager` 指向的
+`git-credential-manager-core` 其实没装，每次 push 都会打印
+`git: 'credential-manager-core' is not a git command`——但凭据管理器里存着 token，
+所以照样能推。想干净点就把这一行去掉：`git config --global --unset credential.helper`。
 
 > 仓库公开后，README 第一屏建议放一句「这是什么 + 一张设置页截图」。
 
