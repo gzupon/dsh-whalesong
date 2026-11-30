@@ -1,156 +1,151 @@
+/**
+ * lib/readfish.js —— 大肥鱼入口（只读源）。
+ * 三条底线：不写源文件、半行留给下次、已入库的 id 不再收。
+ */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { mapFishEvent, isFishNoise, readCursor, readFishOnce, readNewRaw, sourceInfo } from '../lib/readfish.js'
-import { appendJsonl, readJsonl } from '../lib/store.js'
 
-function make(lines = []) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-read-'))
-  const files = { root, events: path.join(root, 'events.jsonl') }
-  const source = path.join(root, 'fish-events.jsonl')
-  fs.writeFileSync(source, lines.map((line) => `${JSON.stringify(line)}\n`).join(''), 'utf8')
-  return { root, files, source }
+import { isFishNoise, mapFishEvent, readFishOnce, readNewRaw, sourceInfo } from '../lib/readfish.js'
+import * as store from '../lib/store.js'
+
+const dirs = []
+function tmp(prefix = 'fish-readfish-') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
 }
-
-function fishEvent(id, text, ts = '2026-11-30T00:00:00.000Z') {
-  return { id, v: 1, ts, day: 1, stage: 1, type: 'chat', source: 'timer', text, refs: [], verdict: null, confidence: 0.5, flags: [] }
-}
-
-test('读取：从 0 开始读，游标停在文件末尾', () => {
-  const { source } = make([fishEvent('ev_1', '第一句'), fishEvent('ev_2', '第二句')])
-  const result = readNewRaw(source, 0, 100)
-  assert.equal(result.ok, true)
-  assert.equal(result.events.length, 2)
-  assert.equal(result.nextOffset, fs.statSync(source).size)
-  assert.equal(result.events[0].id, 'ev_1')
+test.after(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('读取：从游标往后只读新增的', () => {
-  const { source } = make([fishEvent('ev_1', '老的一句')])
-  const first = readNewRaw(source, 0, 100)
-  fs.appendFileSync(source, `${JSON.stringify(fishEvent('ev_2', '新的一句'))}\n`, 'utf8')
-  const second = readNewRaw(source, first.nextOffset, 100)
-  assert.equal(second.events.length, 1)
-  assert.equal(second.events[0].id, 'ev_2')
-})
+const NOW = 1700000000000
+const line = (value) => JSON.stringify(value)
 
-test('读取：半行留给下次，不会解析出错的那半截', () => {
-  const { source } = make([fishEvent('ev_1', '完整一行')])
-  const half = JSON.stringify(fishEvent('ev_2', '写到一半'))
-  fs.appendFileSync(source, half.slice(0, 20), 'utf8')
-  const result = readNewRaw(source, 0, 100)
-  assert.equal(result.events.length, 1, '第二行没写完，不该被读进来')
-  fs.appendFileSync(source, `${half.slice(20)}\n`, 'utf8')
-  const again = readNewRaw(source, result.nextOffset, 100)
-  assert.equal(again.events.length, 1)
-  assert.equal(again.events[0].id, 'ev_2')
-})
-
-test('mapFishEvent：加上 fish: 前缀，保留来源与 refs', () => {
-  const mapped = mapFishEvent(fishEvent('ev_abc', '今天看了个视频'), { file: 'F:/x.jsonl' })
-  assert.equal(mapped.id, 'fish:ev_abc')
-  assert.equal(mapped.source, 'dsh-fish')
-  assert.equal(mapped.text, '今天看了个视频')
-  assert.equal(mapped.origin.id, 'ev_abc')
-})
-
-test('readFishOnce：首次全收、二次 0、新增再收 1', () => {
-  const { files, source } = make([fishEvent('ev_1', '一'), fishEvent('ev_2', '二')])
-  const first = readFishOnce({ files, file: source, now: 1_000 })
-  assert.equal(first.ok, true)
-  assert.equal(first.read, 2)
-  assert.equal(first.imported, 2)
-  assert.equal(readJsonl(files.events).rows.length, 2)
-
-  const second = readFishOnce({ files, file: source, now: 2_000 })
-  assert.equal(second.read, 0)
-  assert.equal(second.imported, 0)
-
-  fs.appendFileSync(source, `${JSON.stringify(fishEvent('ev_3', '三'))}\n`, 'utf8')
-  const third = readFishOnce({ files, file: source, now: 3_000 })
-  assert.equal(third.imported, 1)
-  assert.equal(readJsonl(files.events).rows.length, 3)
-})
-
-test('readFishOnce：已经在我们库里的事件不会重复入库', () => {
-  const { files, source } = make([fishEvent('ev_1', '重复的那条')])
-  appendJsonl(files.events, { id: 'fish:ev_1', at: '2026-11-30T00:00:00.000Z', source: 'dsh-fish', text: '重复的那条' })
-  const result = readFishOnce({ files, file: source })
-  assert.equal(result.imported, 0)
-  assert.equal(result.skipped, 1)
-})
-
-test('readFishOnce：源文件不在就明确报错，游标不动', () => {
-  const { files, source } = make([fishEvent('ev_1', 'x')])
-  const before = readCursor(files).offset
-  const result = readFishOnce({ files, file: path.join(path.dirname(source), '不存在.jsonl') })
-  assert.equal(result.ok, false)
-  assert.equal(result.reason, 'source-missing')
-  assert.equal(readCursor(files).offset, before)
-})
-
-test('sourceInfo：能拿到大小与修改时间', () => {
-  const { source } = make([fishEvent('ev_1', 'x')])
-  const info = sourceInfo(source)
-  assert.equal(info.exists, true)
-  assert.ok(info.size > 0)
-  assert.equal(sourceInfo(path.join(path.dirname(source), '没有.jsonl')).exists, false)
-})
-
-test('噪声判定：记账行算噪声，真经历不算', () => {
-  for (const text of [
-    'browsed:BV1xx',
-    'sched:2026-11-30',
-    'seen:2026-11-30T04:07:48.948Z',
-    'use:bili_look ok',
-    'digest:2026-11-29 BV1xMZbYVE5v',
-    'browse-review-manual:2026-11-29',
-    'looked:BV1iR1TzmEis deepseek翻唱',
-    'look:2026-11-29 BV1iR1TzmEis {"title":"…"}',
-    'judged:BV1iR1TzmEis deepseek翻唱',
-    'mat:bili:BV1iR1TzmEis {"t":"…"}',
-    '',
-  ]) {
-    assert.equal(isFishNoise(text), true, `${text} 应算噪声`)
+test('isFishNoise：机器记账前缀是噪声，人话不是', () => {
+  for (const noise of ['sched: 08:00', 'digest：今天的账', 'seen: 3 条', 'use: 工具', 'browsed: 页面']) {
+    assert.equal(isFishNoise(noise), true, `${noise} 应算噪声`)
   }
-  assert.equal(isFishNoise('有人替我唱完了一首 One Last Kiss'), false)
-  assert.equal(isFishNoise('今天被老板说了一顿，有点难受'), false)
+  assert.equal(isFishNoise('这是一句人话'), false)
+  assert.equal(isFishNoise('   '), true)
+  assert.equal(isFishNoise(null), true)
 })
 
-test('读取时跳过机器记账行：只搬有内容的', () => {
-  const { files, source } = make([
-    fishEvent('ev_n1', 'browsed:BV1fuZ3YUEm3'),
-    fishEvent('ev_r1', '有人替我唱完了一首 One Last Kiss'),
-    fishEvent('ev_n2', 'seen:2026-11-30T04:07:48.948Z'),
-    fishEvent('ev_r2', '弹幕在 3:12 打「再见了，所有的大肥鱼」'),
-  ])
-  const result = readFishOnce({ files, file: source })
+test('mapFishEvent：id 加 fish: 前缀、来源 dsh-fish、正文兜底', () => {
+  const mapped = mapFishEvent({ id: 'x1', ts: '2026-11-20T10:00:00.000Z', text: '大肥鱼的一句真话' })
+  assert.equal(mapped.id, 'fish:x1')
+  assert.equal(mapped.source, 'dsh-fish')
+  assert.equal(mapped.at, '2026-11-20T10:00:00.000Z')
+  assert.equal(mapped.day, '2026-11-20')
+  assert.equal(mapped.text, '大肥鱼的一句真话')
+  assert.equal(mapped.confidence, 1)
+  assert.deepEqual(mapped.origin, { id: 'x1' })
+
+  const blocks = mapFishEvent({ id: 2, content: [{ type: 'text', text: '块一' }, { type: 'text', text: '块二' }] })
+  assert.equal(blocks.text, '块一 块二')
+  assert.equal(mapFishEvent({ text: '没有 id' }), null)
+  assert.equal(mapFishEvent({ id: 'x' }), null)
+  assert.equal(mapFishEvent(null), null)
+})
+
+test('readNewRaw：按字节增量读，offset 落在完整行末尾', () => {
+  const dir = tmp()
+  const file = path.join(dir, 'raw.jsonl')
+  fs.writeFileSync(file, 'aa\nbb\ncc\n')
+  const first = readNewRaw(file, 0, 2)
+  assert.deepEqual(first.lines, ['aa', 'bb'])
+  assert.equal(first.offset, 6)
+  assert.equal(first.rest, '')
+  const second = readNewRaw(file, first.offset, 10)
+  assert.deepEqual(second.lines, ['cc'])
+  assert.equal(second.offset, 9)
+})
+
+test('readNewRaw：末尾半行不算数，offset 不越过它，rest 留着下次补齐', () => {
+  const dir = tmp()
+  const file = path.join(dir, 'raw.jsonl')
+  fs.writeFileSync(file, 'aa\nbb')
+  const partial = readNewRaw(file, 0, 10)
+  assert.deepEqual(partial.lines, ['aa'])
+  assert.equal(partial.offset, 3)
+  assert.equal(partial.rest, 'bb')
+
+  fs.appendFileSync(file, '\n')
+  const completed = readNewRaw(file, partial.offset, 10)
+  assert.deepEqual(completed.lines, ['bb'])
+  assert.equal(completed.rest, '')
+})
+
+test('readNewRaw：文件变短时旧游标失效，从头重读', () => {
+  const dir = tmp()
+  const file = path.join(dir, 'raw.jsonl')
+  fs.writeFileSync(file, 'aa\nbb\ncc\n')
+  fs.writeFileSync(file, 'zz\n')
+  const result = readNewRaw(file, 999, 10)
+  assert.deepEqual(result.lines, ['zz'])
+  assert.equal(result.offset, 3)
+})
+
+test('readFishOnce：导入新事件、噪声与坏行计入 skipped、游标落盘', () => {
+  const dir = tmp()
+  const src = path.join(dir, 'bigfish.jsonl')
+  const cursor = path.join(dir, 'read-fish.json')
+  fs.writeFileSync(src, [
+    line({ id: 'x1', ts: '2026-11-20T10:00:00.000Z', text: '大肥鱼的第一句真话' }),
+    line({ id: 'x2', ts: '2026-11-20T11:00:00.000Z', text: 'digest: 机器记账' }),
+    'not json at all',
+    line({ id: 'x3', ts: '2026-11-20T12:00:00.000Z', text: '大肥鱼的第二句真话' }),
+  ].join('\n') + '\n')
+
+  const result = readFishOnce({ file: src, cursorFile: cursor, now: NOW })
   assert.equal(result.ok, true)
   assert.equal(result.read, 4)
   assert.equal(result.imported, 2)
-  assert.equal(result.noise, 2)
-  const stored = readJsonl(files.events).rows
-  assert.equal(stored.length, 2)
-  assert.ok(stored.every((row) => !/^(browsed|seen):/.test(row.text)))
+  assert.equal(result.skipped, 2)
+  assert.equal(result.noise, 1)
+  assert.equal(result.total, 2)
+  assert.equal(result.cursor.offset, fs.statSync(src).size)
+
+  const rows = store.readJsonl(path.join(dir, 'events.jsonl')).rows
+  assert.deepEqual(rows.map((row) => row.id), ['fish:x1', 'fish:x3'])
+  const saved = store.readJson(cursor)
+  assert.equal(saved.offset, fs.statSync(src).size)
+  assert.equal(saved.imported, 2)
+  assert.equal(saved.skipped, 2)
+  assert.equal(saved.lastRunAt, new Date(NOW).toISOString())
+  assert.equal(saved.sourceSize, fs.statSync(src).size)
+
+  // 没有新内容时什么都不读
+  const again = readFishOnce({ file: src, cursorFile: cursor, now: NOW })
+  assert.equal(again.read, 0)
+  assert.equal(again.imported, 0)
+
+  // 游标被重置也靠 id 去重兜住：一行都不重复入库
+  store.writeJson(cursor, { offset: 0 })
+  const replayed = readFishOnce({ file: src, cursorFile: cursor, now: NOW })
+  assert.equal(replayed.read, 4)
+  assert.equal(replayed.imported, 0)
+  assert.equal(replayed.skipped, 4)
+  assert.equal(store.readJsonl(path.join(dir, 'events.jsonl')).rows.length, 2, '事件池里不该出现重复')
 })
 
-test('已入库的噪声也不进 L2（数据保留，只是不注入）', async () => {
-  const { buildRecentEvents } = await import('../lib/layers.js')
-  const now = Date.parse('2026-11-30T05:00:00.000Z')
-  const layers = buildRecentEvents({
-    now,
-    recentEventDays: 3,
-    events: [
-      { id: 'fish:ev_n1', at: '2026-11-30T04:00:00.000Z', source: 'dsh-fish', text: 'browsed:BV1xx' },
-      { id: 'fish:ev_r1', at: '2026-11-30T04:01:00.000Z', source: 'dsh-fish', text: '真的一段经历' },
-      { id: 'self-1', at: '2026-11-30T04:02:00.000Z', source: 'user', text: 'sched:2026-11-30' },
-    ],
-  })
-  assert.equal(layers.length, 2)
-  assert.ok(layers.every((row) => row.id !== 'fish:ev_n1'))
-  assert.ok(layers.some((row) => row.id === 'fish:ev_r1'))
-  // 只过滤大肥鱼的记账行；自己采的事件里出现 sched: 字样不误伤
-  assert.ok(layers.some((row) => row.id === 'self-1'))
+test('readFishOnce：源文件不在 → source-missing；没给游标 → no-cursor-file', () => {
+  const dir = tmp()
+  const missing = readFishOnce({ file: path.join(dir, 'nope.jsonl'), cursorFile: path.join(dir, 'cursor.json') })
+  assert.equal(missing.ok, false)
+  assert.equal(missing.reason, 'source-missing')
+
+  const src = path.join(dir, 'bigfish.jsonl')
+  fs.writeFileSync(src, line({ id: 'x1', text: '一句话' }) + '\n')
+  const noCursor = readFishOnce({ file: src })
+  assert.equal(noCursor.ok, false)
+  assert.equal(noCursor.reason, 'no-cursor-file')
+
+  const info = sourceInfo(src)
+  assert.equal(info.exists, true)
+  assert.ok(info.size > 0)
+  assert.match(info.modifiedAt, /^\d{4}-\d{2}-\d{2}T/)
+  assert.deepEqual(sourceInfo(path.join(dir, 'nope')), { exists: false, size: 0, modifiedAt: null })
 })

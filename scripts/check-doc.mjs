@@ -41,7 +41,8 @@ check('页签 order：49 / 50', /order: 49/.test(read('client.js')) && /order: 5
 
 // 3) 测试文件数与用例数（用例数取文档声明，实际执行交给 node --test）
 const testFiles = fs.readdirSync(path.join(root, 'test')).filter((f) => f.endsWith('.test.mjs'))
-check('测试文件数：文档说 14 个', testFiles.length === 14, `实际 ${testFiles.length} 个`)
+const docTestFiles = Number((doc.match(/（(\d+) 个文件）/) || [])[1])
+check(`测试文件数：文档说 ${docTestFiles || '?'} 个`, testFiles.length === docTestFiles, `实际 ${testFiles.length} 个`)
 const docTestTotal = Number((doc.match(/\*\*(\d+) 例全绿\*\*/) || [])[1])
 check('文档声明了用例总数', Number.isFinite(docTestTotal) && docTestTotal > 0, docTestTotal ? `${docTestTotal} 例` : '没写')
 
@@ -61,10 +62,7 @@ const writePaths = [
   '/packs/delete', '/trash/purge', '/migrate', '/agents/rebuild', '/read-fish', '/contract',
   '/contract/changes/decide', '/contract/apply', '/contract/cross-persona/confirm',
 ]
-const missingRoutes = writePaths.filter((p) => {
-  const full = `/fish/api${p}`
-  return !index.includes(`'${full}'`) && !index.includes(`"${full}"`)
-})
+const missingRoutes = writePaths.filter((p) => !index.includes(`'${p}'`) && !index.includes(`"${p}"`))
 check('文档列的写路径都在 index.js 里', missingRoutes.length === 0, missingRoutes.length ? `缺：${missingRoutes.join(', ')}` : `${writePaths.length} 条都在`)
 
 // 6) 「自传年龄已移除」必须成立
@@ -82,7 +80,7 @@ const cycle = (index.match(/config\.cycleMs \?\? ([0-9 *]+)/) || [])[1]
 const cycleHours = cycle ? eval(cycle.replace(/\s+/g, '')) / 3600000 : NaN
 check('cycleMs 默认 12 小时', cycleHours === 12, `${cycleHours}h`)
 check('文档写了「每 12 小时」', doc.includes('每 12 小时'), '')
-const sub = read('lib/memory-card.js')
+const sub = read('lib/cards.js')
 check('记忆基质六维与文档一致', /SUBSTRATE_DIMS = \['curiosity', 'caution', 'warmth', 'independence', 'playfulness', 'persistence'\]/.test(sub), '')
 
 // 8) 文档里不许留过期数字

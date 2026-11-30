@@ -1,5 +1,29 @@
 # 鱼的记忆 · 更新记录
 
+## 0.3.0 — 2026-11-30（从零重写）
+
+按 `docs/01-开发文档.md` 重写实现，不继承旧代码。旧包数据已删除，未做迁移。
+
+### 结构
+
+- 16 个 `lib/` 模块：store / seal / audit / topics / verbatim / persona / cards / policy / ticket / token / contract / readfish / agentsmd / packs / migrate / engine。
+- 两条审计链：`audit.jsonl`（插件与契约动作）与 `AUDIT.log`（会话动作流），都带 `prev_hash` + `hash`。
+- 卡片链与契约层全部独立可校验；`fish_verify` 一次复算三链 + 两条审计链。
+
+### 行为变化
+
+- 删除「自传年龄 / 成长年龄」整套（旧版遗留）；`state.age`、`#growthAge()`、提示词与 AGENTS.md 的年龄行全部不再出现。
+- 状态目录默认值修正：DSH_HOME 未设置时落到 `~/.dsh/fish-memory`（旧版会落到 `~/fish-memory`）。
+- 契约层 `recall` 现在也会检索记忆卡里的长期记忆（无来源的按 unverified 降权）。
+- 成长循环闭环：`revise` 后 assignment 收尾 + 工单关闭，不会同一批事件反复复用；日配额按自然日清零。
+- 基质（六维）会随观察推进，不再停在建卡初始值。
+
+### 测试与文档
+
+- 测试全部重写：`test/*.test.mjs`，19 个文件、145 例，`node --test` 全绿。
+- `scripts/smoke.mjs`：建包→注入→循环→写回→校验→契约→AGENTS.md→大肥鱼→回滚 全链路冒烟。
+- `scripts/check-doc.mjs`：18 项文档一致性检查，文档与代码不一致会红。
+
 ## 0.2.0 — 2026-11-29
 
 第一个公开版本。纯 JS、零依赖、不联网。
@@ -59,3 +83,4 @@
 - 引擎的 #growthAge()、persona 的 parseGrowthAge() 与 growthAge 字段、agentsmd 的 age 参数全部删除。
 - 保留 NOT_PERSONA_AGE 防护：旧人设文本里若还有「自传年龄：第 3 岁」，仍然不会被当成生理年龄。
 - 历史数据不动：已建好的人格卡里如果抄进了这一条，它会作为普通记忆继续存在（记忆层只追加）。
+

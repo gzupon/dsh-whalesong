@@ -1,85 +1,154 @@
+/**
+ * lib/seal.js —— 三张卡片的封条与版本链。
+ * 封条是「不可改」的唯一依据，所以这里的重点全在：改哪一处、报哪个错。
+ */
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
-import { canonicalJson, sha256Hex } from '../lib/store.js'
+
+import * as store from '../lib/store.js'
 import {
-  appendVersion,
   cardHash,
   deadRecord,
+  headOf,
+  loadChain,
   sealCard,
+  sealableBody,
   verifyCard,
   verifyChain,
 } from '../lib/seal.js'
 
-const AT = '2026-11-28T00:00:00.000Z'
-
-test('canonicalJson 稳定：键序不同也同字节', () => {
-  const a = canonicalJson({ b: 2, a: [1, { d: 4, c: 3 }] })
-  const b = canonicalJson({ a: [1, { c: 3, d: 4 }], b: 2 })
-  assert.equal(a, b)
-  assert.equal(sha256Hex('x'), sha256Hex('x'))
+const dirs = []
+function tmp(prefix = 'fish-seal-') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
+}
+test.after(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('封存：正文一改，复算立刻对不上', () => {
-  const card = sealCard({ kind: 'memory', version: 1, payload: { hello: '鲸' }, createdAt: AT })
-  assert.equal(card.sealed, true)
-  assert.deepEqual(verifyCard(card), { ok: true, reason: 'ok', expected: card.seal.hash, actual: card.seal.hash })
+const AT = '2026-01-01T00:00:00.000Z'
 
-  const tampered = { ...card, payload: { hello: '被人手改了' } }
-  const check = verifyCard(tampered)
-  assert.equal(check.ok, false)
-  assert.equal(check.reason, 'hash-mismatch')
-  assert.equal(check.expected, card.seal.hash)
-  assert.notEqual(check.actual, card.seal.hash)
-})
+/** 一条三卡链（payload 简单到能一眼看出改动）。 */
+function chain(kind = 'memory', count = 3) {
+  const versions = []
+  let prev = null
+  for (let version = 1; version <= count; version += 1) {
+    const card = sealCard({
+      kind,
+      version,
+      prev: prev ? `${kind}-v${prev.version}` : null,
+      prevHash: prev ? prev.seal.hash : null,
+      payload: { step: version },
+      createdAt: AT,
+    })
+    versions.push(card)
+    prev = card
+  }
+  return versions
+}
 
-test('封条本身被改也算坏', () => {
-  const card = sealCard({ kind: 'persona', version: 1, payload: { a: 1 }, createdAt: AT })
-  const forged = { ...card, seal: { ...card.seal, hash: sha256Hex('伪造') } }
-  assert.equal(verifyCard(forged).ok, false)
-})
-
-test('链：版本连续 + prev/prevHash 指向上一版', () => {
-  const v1 = sealCard({ kind: 'character', version: 1, payload: { n: 1 }, createdAt: AT })
-  const v2 = sealCard({ kind: 'character', version: 2, payload: { n: 2 }, createdAt: AT, prevCard: v1 })
-  const v3 = sealCard({ kind: 'character', version: 3, payload: { n: 3 }, createdAt: AT, prevCard: v2 })
-  const chain = appendVersion(appendVersion(appendVersion([], v1), v2), v3)
-  const result = verifyChain('character', chain)
-  assert.equal(result.ok, true)
-  assert.equal(result.count, 3)
-  assert.equal(result.head, v3.seal.hash)
-  assert.equal(v2.prevHash, v1.seal.hash)
-})
-
-test('链断掉要指出哪一版、期望值和实际值', () => {
-  const v1 = sealCard({ kind: 'memory', version: 1, payload: { n: 1 }, createdAt: AT })
-  const v2 = sealCard({ kind: 'memory', version: 2, payload: { n: 2 }, createdAt: AT, prevCard: v1 })
-  const broken = [v1, { ...v2, prevHash: sha256Hex('不是上一版') }]
-  const result = verifyChain('memory', broken)
-  assert.equal(result.ok, false)
-  assert.equal(result.reason, 'chain-break')
-  assert.equal(result.version, 2)
-  assert.equal(result.expected, v1.seal.hash)
-})
-
-test('版本跳号也算坏', () => {
-  const v1 = sealCard({ kind: 'memory', version: 1, payload: {}, createdAt: AT })
-  const v3 = sealCard({ kind: 'memory', version: 3, payload: {}, createdAt: AT, prevCard: v1 })
-  const result = verifyChain('memory', [v1, v3])
-  assert.equal(result.ok, false)
-  assert.equal(result.reason, 'version-gap')
-  assert.equal(result.expected, 2)
-})
-
-test('死档记录只记元数据，带结论', () => {
-  const record = deadRecord({ kind: 'memory', version: 2, reason: 'hash-mismatch', expected: 'a', actual: 'b' }, AT)
-  assert.equal(record.verdict, '死档')
-  assert.equal(record.expected, 'a')
-  assert.equal(record.actual, 'b')
-  assert.ok(record.note.includes('不覆盖'))
-})
-
-test('cardHash 不含 seal 自身', () => {
+test('sealCard：v1 的 prev/prevHash 必为 null；v2+ 按 kind-vN 推出，hash 只算 7 个字段', () => {
   const card = sealCard({ kind: 'memory', version: 1, payload: { a: 1 }, createdAt: AT })
-  const moved = { ...card, seal: { ...card.seal, at: '2030-01-01T00:00:00.000Z' } }
-  assert.equal(cardHash(moved), card.seal.hash)
+  assert.equal(card.schema, 'fish-memory/card@1')
+  assert.equal(card.prev, null)
+  assert.equal(card.prevHash, null)
+  assert.equal(card.sealed, true)
+  assert.equal(card.seal.algo, 'sha256')
+  assert.equal(card.seal.at, AT)
+  assert.match(card.seal.hash, /^sha256:[a-f0-9]{64}$/)
+  assert.equal(cardHash(card), card.seal.hash)
+
+  const first = sealCard({ kind: 'persona', version: 1, payload: { a: 1 }, createdAt: AT })
+  const second = sealCard({ kind: 'persona', version: 2, prevHash: first.seal.hash, payload: { a: 2 }, createdAt: AT })
+  assert.equal(second.prev, 'persona-v1')
+  assert.equal(second.prevHash, first.seal.hash)
+  // 封条本身不进 hash：改 sealed/seal 不影响复算
+  assert.equal(cardHash({ ...second, sealed: false, seal: null }), cardHash(second))
+  assert.deepEqual(Object.keys(sealableBody(second)), ['schema', 'kind', 'version', 'createdAt', 'prev', 'prevHash', 'payload'])
+})
+
+test('verifyCard：正常卡通过；结构/封条坏了报 bad-seal；payload 被改报 hash-mismatch', () => {
+  const [v1] = chain('memory', 1)
+  assert.deepEqual(verifyCard(v1), { ok: true })
+  assert.equal(verifyCard(null).reason, 'bad-seal')
+  assert.equal(verifyCard({ ...v1, schema: 'other' }).reason, 'bad-seal')
+  assert.equal(verifyCard({ ...v1, prev: 'memory-v0' }).reason, 'bad-seal')
+  assert.equal(verifyCard({ ...v1, sealed: false }).reason, 'bad-seal')
+  assert.equal(verifyCard({ ...v1, seal: null }).reason, 'bad-seal')
+
+  const tampered = verifyCard({ ...v1, payload: { step: 999 } })
+  assert.equal(tampered.ok, false)
+  assert.equal(tampered.reason, 'hash-mismatch')
+  assert.equal(tampered.expected, v1.seal.hash)
+  assert.notEqual(tampered.actual, v1.seal.hash)
+})
+
+test('verifyChain：三卡连续通过', () => {
+  const versions = chain('character', 3)
+  assert.deepEqual(verifyChain('character', versions), { ok: true })
+  assert.equal(headOf(versions).version, 3)
+})
+
+test('verifyChain：中间一版 payload 被改 → hash-mismatch + 版本号', () => {
+  const versions = chain('memory', 3)
+  versions[1] = { ...versions[1], payload: { step: 999 } }
+  const result = verifyChain('memory', versions)
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'hash-mismatch')
+  assert.equal(result.version, 2)
+  assert.equal(result.expected, versions[1].seal.hash)
+})
+
+test('verifyChain：prev 被改 → chain-broken（不是 hash-mismatch）', () => {
+  const versions = chain('memory', 3)
+  versions[1] = { ...versions[1], prev: 'memory-v3' }
+  const result = verifyChain('memory', versions)
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'chain-broken')
+  assert.equal(result.version, 2)
+  assert.equal(result.expected, 'memory-v1')
+  assert.equal(result.actual, 'memory-v3')
+})
+
+test('verifyChain：prevHash 被改 → chain-broken，expected 是上一版 hash', () => {
+  const versions = chain('memory', 2)
+  versions[1] = { ...versions[1], prevHash: null }
+  const result = verifyChain('memory', versions)
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'chain-broken')
+  assert.equal(result.version, 2)
+  assert.equal(result.expected, versions[0].seal.hash)
+  assert.equal(result.actual, null)
+})
+
+test('verifyChain：空链 chain-empty；首版 prev 非空 chain-broken；sealed=false bad-seal', () => {
+  assert.equal(verifyChain('memory', []).reason, 'chain-empty')
+  assert.equal(verifyChain('memory', null).reason, 'chain-empty')
+  const [v1] = chain('memory', 1)
+  assert.equal(verifyChain('memory', [{ ...v1, prev: 'memory-v0' }]).reason, 'chain-broken')
+  assert.equal(verifyChain('memory', [{ ...v1, version: 2, prevHash: v1.seal.hash }]).reason, 'chain-broken')
+  assert.equal(verifyChain('memory', [{ ...v1, sealed: false }]).reason, 'bad-seal')
+})
+
+test('loadChain / headOf / deadRecord：读版本文件、空链没有 head、死档只记元数据', () => {
+  const dir = tmp()
+  const paths = store.packPaths(dir, 'p-abc123')
+  assert.deepEqual(loadChain(store, paths, 'memory'), [])
+
+  const versions = chain('memory', 2)
+  store.writeJson(paths.versions('memory'), versions)
+  assert.equal(loadChain(store, paths, 'memory').length, 2)
+  assert.deepEqual(loadChain(store, paths, 'persona'), [])
+  assert.equal(headOf(versions).version, 2)
+  assert.equal(headOf([]), null)
+
+  const dead = deadRecord({ kind: 'memory', version: 2, reason: 'hash-mismatch', expected: 'a', actual: 'b', now: 1700000000000 })
+  assert.equal(dead.dead, true)
+  assert.equal(dead.verdict, '死档')
+  assert.equal(dead.version, 2)
+  assert.equal(dead.at, '2023-11-14T22:13:20.000Z')
 })

@@ -1,186 +1,212 @@
+/**
+ * lib/migrate.js —— 旧数据扫描与导入。
+ * 两条铁律：扫描只读；导入只认候选 id（路径由服务端扫描得到，客户端递不进来）。
+ */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { FishMemory } from '../lib/engine.js'
-import { PackStore } from '../lib/packs.js'
-import { importLegacy, mapLegacyRecords, scanLegacy } from '../lib/migrate.js'
 
-const AT = Date.parse('2026-11-29T00:00:00.000Z')
+import { createPackStore } from '../lib/packs.js'
+import { importLegacy, scanLegacy } from '../lib/migrate.js'
+import { verifyChain } from '../lib/seal.js'
+import * as store from '../lib/store.js'
 
-const PERSONA_PORT = `# 角色卡：小鲸鱼
-你是一只住在码头的小鲸鱼。说话短，先接梗再解释。
-主人叫「老板」，只在被叫到时开口。
+const dirs = []
+function tmp(prefix = 'fish-migrate-') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
+}
+test.after(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true })
+})
+
+const NOW = 1700000000000
+const PERSONA = `# 角色卡：小鲸鱼
+
+我是小鲸鱼，21 岁，大学生。
+
+## 我在意
+- 不替人撒谎
 `
+const EMPTY_PERSONA = '   \n'
 
-const PERSONA_CHAR_A = `# 岚岚
-我叫岚岚，21 岁，大学生。喜欢海洋。
-## 底色
-- 有主见，不讨好。
-`
-
-const PERSONA_CHAR_B = `# 阿叉
-我叫阿叉，40 岁，程序员。话少。
-`
-
-function legacyRecords(prefix, count) {
-  return {
-    version: 1,
-    records: Array.from({ length: count }, (_, index) => ({
-      id: `${prefix}-${index + 1}`,
-      title: `${prefix} 第 ${index + 1} 条`,
-      text: `这是 ${prefix} 的第 ${index + 1} 条旧记忆`,
-      kind: 'event',
-      importance: index === 0 ? 100 : 40,
-      pinned: index === 0,
-      anchor: index === 0,
-      clarity: 'vivid',
-      createdAt: new Date(AT - index * 86400000).toISOString(),
-    })),
-  }
+function write(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text)
 }
 
-/** 造一个带各种老布局的 DSH_HOME。 */
-function fakeHome() {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-home-'))
-  const port = path.join(home, 'surfcore-port')
-  fs.mkdirSync(path.join(port, 'memory'), { recursive: true })
-  fs.writeFileSync(path.join(port, 'persona.md'), PERSONA_PORT)
-  fs.writeFileSync(path.join(port, 'memory', 'memory-card.json'), JSON.stringify(legacyRecords('port', 3)))
+function writeJson(file, value) {
+  write(file, `${JSON.stringify(value, null, 2)}\n`)
+}
 
-  const chars = path.join(home, 'surfcore', 'characters')
-  for (const [id, persona, count] of [
-    ['char-a', PERSONA_CHAR_A, 2],
-    ['char-b', PERSONA_CHAR_B, 0],
-  ]) {
-    const dir = path.join(chars, id)
-    fs.mkdirSync(path.join(dir, 'memory'), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'persona.md'), persona)
-    if (count > 0) {
-      fs.writeFileSync(path.join(dir, 'memory', 'memory-card.json'), JSON.stringify(legacyRecords(id, count)))
-    }
-  }
-  fs.writeFileSync(path.join(chars, 'current.json'), JSON.stringify({ id: 'char-a', name: '岚岚' }))
+const LEGACY_RECORDS = {
+  records: [
+    { id: 'r1', text: '旧记忆一', createdAt: '2026-01-01T00:00:00.000Z', pinned: true, importance: 90 },
+    { id: 'r2', title: '旧记忆二', createdAt: '2026-02-02T00:00:00.000Z', importance: 10 },
+    { id: 'r3', text: '   ' },
+  ],
+}
 
-  // self：只有 SQLite，没有可读 md
-  const self = path.join(home, 'self')
-  fs.mkdirSync(self, { recursive: true })
-  fs.writeFileSync(path.join(self, 'self.db'), Buffer.from('not-a-real-sqlite'))
-
+/** 旧「鱼的记忆」：persona.md 是空壳，正文在 persona.full.md。 */
+function portHome() {
+  const home = tmp()
+  write(path.join(home, 'surfcore-port', 'persona.md'), EMPTY_PERSONA)
+  write(path.join(home, 'surfcore-port', 'persona.full.md'), PERSONA)
+  writeJson(path.join(home, 'surfcore-port', 'memory', 'memory-card.json'), LEGACY_RECORDS)
   return home
 }
 
-function freshStore() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-mstore-'))
-  const store = new PackStore(root, () => AT)
-  store.ensure()
-  return store
-}
-
-test('扫描：认出三种老布局，SQLite-only 的标成不可导入', () => {
-  const dshHome = fakeHome()
-  const scan = scanLegacy({ dshHome, now: AT })
-  const byKind = (kind) => scan.candidates.filter((candidate) => candidate.kind === kind)
-
-  const port = byKind('surfcore-port')
-  assert.equal(port.length, 1)
-  assert.equal(port[0].importable, true)
-  assert.equal(port[0].memoryCount, 3)
-  assert.ok(port[0].personaChars > 0)
-
-  const chars = byKind('surfcore-character')
-  assert.equal(chars.length, 2)
-  assert.ok(chars.some((candidate) => candidate.label.includes('岚岚')), 'current.json 里的名字要认出来')
-  assert.equal(chars.find((candidate) => candidate.id === 'surfcore:char-a').memoryCount, 2)
-  assert.equal(chars.find((candidate) => candidate.id === 'surfcore:char-b').memoryCount, 0)
-
-  const self = byKind('self-core')
-  assert.equal(self.length, 1)
-  assert.equal(self[0].importable, false)
-  assert.ok(self[0].note.includes('SQLite'))
-
-  assert.equal(scan.importable, 3)
+test('scanLegacy：surfcore-port 认 persona.full.md 回退、记忆条数与可导性', () => {
+  const home = portHome()
+  const candidates = scanLegacy({ dshHome: home })
+  assert.equal(candidates.length, 1)
+  const candidate = candidates[0]
+  assert.equal(candidate.id, 'surfcore-port')
+  assert.equal(candidate.kind, 'surfcore-port')
+  assert.equal(candidate.importable, true)
+  assert.equal(candidate.chars, PERSONA.length)
+  // 预览按「记录条数」数（含空文本行）；真正导入时会过滤掉空文本，见下面的 import 用例
+  assert.equal(candidate.memories, 3)
+  assert.ok(candidate.personaPath.startsWith(path.resolve(home)), '扫描给出的路径必须在 dshHome 里')
+  assert.match(candidate.personaPath, /persona\.full\.md$/)
+  assert.equal(candidate.memoryPath, path.join(home, 'surfcore-port', 'memory', 'memory-card.json'))
+  assert.ok(candidate.note.includes('旧记忆卡'))
+  assert.equal(candidate.label, '旧「鱼的记忆」(surfcore-port)')
 })
 
-test('扫描：什么都没有时是空清单，不报错', () => {
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-home-empty-'))
-  const scan = scanLegacy({ dshHome: empty, now: AT })
-  assert.deepEqual(scan.candidates, [])
-  assert.equal(scan.importable, 0)
+test('scanLegacy：surfcore-character 一个目录一套，名字优先 current.json / index.json', () => {
+  const home = tmp()
+  const chars = path.join(home, 'surfcore', 'characters')
+  write(path.join(chars, 'alice', 'persona.md'), PERSONA)
+  writeJson(path.join(chars, 'alice', 'memory', 'memory-card.json'), { records: [{ text: '爱丽丝的旧记忆' }] })
+  write(path.join(chars, 'bob', 'persona.md'), EMPTY_PERSONA)
+  write(path.join(chars, 'carol', 'persona.md'), PERSONA)
+  writeJson(path.join(chars, 'dave', 'memory', 'memory-card.json'), { records: [{ text: '只有记忆没有人设' }] })
+  writeJson(path.join(chars, 'current.json'), { id: 'alice', name: '爱丽丝' })
+  writeJson(path.join(chars, 'index.json'), { characters: [{ id: 'carol', name: '卡罗' }] })
+
+  const candidates = scanLegacy({ dshHome: home })
+  assert.deepEqual(candidates.map((row) => row.id), ['char-alice', 'char-bob', 'char-carol', 'char-dave'])
+  for (const candidate of candidates) assert.equal(candidate.kind, 'surfcore-character')
+
+  const alice = candidates.find((row) => row.id === 'char-alice')
+  assert.equal(alice.label, '旧角色包 爱丽丝', 'current.json 里的名字优先')
+  assert.equal(alice.importable, true)
+  assert.equal(alice.memories, 1)
+  assert.ok(alice.note.includes('一起导入'))
+
+  const carol = candidates.find((row) => row.id === 'char-carol')
+  assert.equal(carol.label, '旧角色包 卡罗', 'index.json 里的名字兜底')
+  assert.equal(carol.importable, true)
+
+  const bob = candidates.find((row) => row.id === 'char-bob')
+  assert.equal(bob.importable, false, '空壳 persona.md 不算可导')
+  assert.equal(bob.chars, EMPTY_PERSONA.length, 'chars 是原文长度（空壳只有空白也算长度）')
+  assert.match(bob.personaPath, /bob[\\/]persona\.md$/, '空文件仍会报出路径，方便 note 里说明')
+  assert.match(bob.note, /没有可读的 persona\.md/)
+
+  const dave = candidates.find((row) => row.id === 'char-dave')
+  assert.equal(dave.importable, false)
+  assert.equal(dave.personaPath, null, '连人设文件都没有时返回 null')
+  assert.equal(dave.memories, 1)
 })
 
-test('旧记录映射：importance 折成 1-3，pinned/anchor 都算钉住', () => {
-  const home = fakeHome()
-  const rows = mapLegacyRecords(path.join(home, 'surfcore-port', 'memory', 'memory-card.json'))
-  assert.equal(rows.length, 3)
-  assert.equal(rows[0].importance, 3)
-  assert.equal(rows[0].pinned, true)
-  assert.equal(rows[1].importance, 1)
-  assert.equal(rows[0].text.includes('第 1 条'), true)
+test('scanLegacy：self-core 只认投影 md；只剩 self.db 时 importable:false', () => {
+  const mdHome = tmp()
+  write(path.join(mdHome, 'self', 'self-pack.md'), PERSONA)
+  const [withMd] = scanLegacy({ dshHome: mdHome })
+  assert.equal(withMd.id, 'self-core')
+  assert.equal(withMd.kind, 'self-core')
+  assert.equal(withMd.importable, true)
+  assert.equal(withMd.memoryPath, null)
+  assert.equal(withMd.memories, 0)
+  assert.ok(withMd.note.includes('self.db'))
+
+  const dbHome = tmp()
+  write(path.join(dbHome, 'self', 'self.db'), 'SQLite format 3\u0000binary-ish')
+  const [withDb] = scanLegacy({ dshHome: dbHome })
+  assert.equal(withDb.importable, false)
+  assert.equal(withDb.personaPath, null)
+  assert.equal(withDb.chars, 0)
+  assert.match(withDb.note, /SQLite/)
+  assert.match(withDb.note, /导不了/)
 })
 
-test('导入：人设进新包，旧记忆灌成第 2 版且链可验', () => {
-  const home = fakeHome()
-  const store = freshStore()
-  const scan = scanLegacy({ dshHome: home, now: AT })
-  const candidate = scan.candidates.find((item) => item.id === 'surfcore-port')
+test('importLegacy：只认候选 id，路径样 id 找不到；不可导/缺文件/no-store 各自拒绝', () => {
+  const home = portHome()
+  const candidates = scanLegacy({ dshHome: home })
+  const stateDir = tmp()
+  const packStore = createPackStore({ stateDir, now: () => NOW })
+  packStore.ensure()
 
-  const result = importLegacy({ store, candidate, config: { cycleMs: 0 }, now: AT })
+  assert.deepEqual(importLegacy({ candidateId: 'nope', candidates, store: packStore }), { ok: false, reason: 'candidate-not-found' })
+  assert.deepEqual(
+    importLegacy({ candidateId: candidates[0].personaPath, candidates, store: packStore }),
+    { ok: false, reason: 'candidate-not-found' },
+    '把文件路径当 id 递进来也必须找不到（不认外部路径）',
+  )
+  assert.deepEqual(importLegacy({ candidateId: '/etc/passwd', candidates, store: packStore }), { ok: false, reason: 'candidate-not-found' })
+  assert.deepEqual(importLegacy({ candidateId: 'surfcore-port', candidates }), { ok: false, reason: 'no-store' })
+  assert.equal(packStore.list().length, 0, '失败的导入不该留下包')
+
+  const dbHome = tmp()
+  write(path.join(dbHome, 'self', 'self.db'), 'SQLite format 3\u0000')
+  const [selfCandidate] = scanLegacy({ dshHome: dbHome })
+  assert.deepEqual(importLegacy({ candidateId: 'self-core', candidates: [selfCandidate], store: packStore }), {
+    ok: false,
+    reason: 'not-importable',
+  })
+
+  // 扫描后文件被删：导入必须重新读盘，报 persona-missing 而不是硬导一个空人设
+  const staleHome = portHome()
+  const stale = scanLegacy({ dshHome: staleHome })
+  fs.rmSync(path.join(staleHome, 'surfcore-port', 'persona.full.md'))
+  assert.deepEqual(importLegacy({ candidateId: 'surfcore-port', candidates: stale, store: packStore }), {
+    ok: false,
+    reason: 'persona-missing',
+  })
+})
+
+test('importLegacy：导入后包存在、记忆卡 v2 链可 verify、旧记忆落卡', () => {
+  const home = portHome()
+  const candidates = scanLegacy({ dshHome: home })
+  const stateDir = tmp()
+  const packStore = createPackStore({ stateDir, now: () => NOW })
+  packStore.ensure()
+
+  const result = importLegacy({ candidateId: 'surfcore-port', candidates, store: packStore, now: NOW })
   assert.equal(result.ok, true)
-  assert.equal(result.imported, 3)
-  assert.equal(result.versions.memory, 2, '人设建 v1，旧记忆追加成 v2')
-  assert.equal(store.activeId(), result.pack.id)
+  assert.match(result.packId, /^p-[a-z0-9]{4,32}$/)
+  assert.equal(result.name, '小鲸鱼', '包名优先取人设里解析出的名字')
+  assert.equal(result.imported, 2)
+  assert.equal(result.version, 2)
+  assert.equal(packStore.activeId(), result.packId, '第一个包应自动生效')
 
-  const engine = new FishMemory({ stateDir: store.dirOf(result.pack.id), config: { cycleMs: 0 } })
-  engine.load()
-  assert.equal(engine.verify().ok, true)
-  const status = engine.status()
-  assert.equal(status.persona.summary.includes('小鲸鱼'), true)
-  assert.ok(status.memory.stats.memories >= 3)
-  const legacyRows = engine.versions.memory[1].payload.longTerm.filter((entry) => entry.field === 'legacy')
-  assert.equal(legacyRows.length, 3)
-  assert.ok(status.audit.some((row) => row.action === 'import'))
-})
+  const paths = packStore.paths(result.packId)
+  assert.equal(fs.existsSync(paths.pack), true)
+  assert.equal(store.readText(paths.input), PERSONA)
+  assert.equal(store.readJson(paths.pack).name, '小鲸鱼')
 
-test('导入：没记忆卡的角色包也能导（只有 v1）', () => {
-  const home = fakeHome()
-  const store = freshStore()
-  const scan = scanLegacy({ dshHome: home, now: AT })
-  const candidate = scan.candidates.find((item) => item.id === 'surfcore:char-b')
-  const result = importLegacy({ store, candidate, config: { cycleMs: 0 }, now: AT })
-  assert.equal(result.ok, true)
-  assert.equal(result.imported, 0)
-  assert.equal(result.versions.memory, 1)
-})
+  const versions = store.readJson(paths.versions('memory'))
+  assert.deepEqual(versions.map((card) => card.version), [1, 2])
+  assert.deepEqual(verifyChain('memory', versions), { ok: true })
+  const head = store.readJson(paths.card('memory'))
+  assert.equal(head.version, 2)
+  assert.equal(head.prev, 'memory-v1')
+  assert.equal(head.prevHash, versions[0].seal.hash)
+  assert.match(head.seal.hash, /^sha256:[a-f0-9]{64}$/)
 
-test('导入：不可导入的候选一律拒，且不建包', () => {
-  const home = fakeHome()
-  const store = freshStore()
-  const scan = scanLegacy({ dshHome: home, now: AT })
-  const candidate = scan.candidates.find((item) => item.id === 'self-core')
-  const result = importLegacy({ store, candidate, config: { cycleMs: 0 }, now: AT })
-  assert.equal(result.ok, false)
-  assert.equal(result.reason, 'not-importable')
-  assert.equal(store.list().length, 0)
-})
-
-test('导入：多个老角色包能各自成包，互不干扰', () => {
-  const home = fakeHome()
-  const store = freshStore()
-  const scan = scanLegacy({ dshHome: home, now: AT })
-  const a = importLegacy({ store, candidate: scan.candidates.find((c) => c.id === 'surfcore:char-a'), config: { cycleMs: 0 }, now: AT })
-  const b = importLegacy({ store, candidate: scan.candidates.find((c) => c.id === 'surfcore:char-b'), config: { cycleMs: 0 }, now: AT })
-  assert.equal(a.ok && b.ok, true)
-  assert.equal(store.list().length, 2)
-  assert.notEqual(a.pack.id, b.pack.id)
-
-  const engineA = new FishMemory({ stateDir: store.dirOf(a.pack.id), config: { cycleMs: 0 } })
-  const engineB = new FishMemory({ stateDir: store.dirOf(b.pack.id), config: { cycleMs: 0 } })
-  engineA.load()
-  engineB.load()
-  assert.ok(engineA.promptText().includes('岚岚'))
-  assert.ok(!engineA.promptText().includes('阿叉'), 'A 包不该混进 B 包的人设')
-  assert.ok(engineB.promptText().includes('阿叉'))
-  assert.ok(!engineB.promptText().includes('岚岚'))
+  const rows = head.payload.longTerm
+  const first = rows.find((row) => row.text === '旧记忆一')
+  const second = rows.find((row) => row.text === '旧记忆二')
+  assert.equal(first.source, 'legacy')
+  assert.equal(first.pinned, true)
+  assert.equal(first.importance, 3, '旧 importance 90 应折成 3')
+  assert.equal(first.at, '2026-01-01T00:00:00.000Z')
+  assert.equal(second.pinned, false)
+  assert.equal(second.importance, 1, '旧 importance 10 应折成 1')
+  assert.equal(rows.some((row) => !row.text.trim()), false)
 })

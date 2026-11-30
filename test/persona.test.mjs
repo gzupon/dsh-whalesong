@@ -1,146 +1,114 @@
+/**
+ * lib/persona.js —— 人设解析。
+ * 这一层只认「人设里明写的东西」：宁可空着，也不猜错名字/年龄。
+ */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nameFromHeading, parsePersona, personaSummary, personaUsable } from '../lib/persona.js'
 
-const SAMPLE = `# 我是谁
+import {
+  nameFromHeading,
+  parsePersona,
+  personaSummary,
+  personaUsable,
+} from '../lib/persona.js'
 
-我叫阿蓝，23 岁，研究生。
-头发是深蓝色，喜欢海洋。
+const SAMPLE = `# 角色卡：岚岚
+
+我是岚岚，21 岁，大学生。留深蓝色长卷发，笑起来有点腼腆。
+
+## 我在意
+- 不替人撒谎
+- 先听完再回话
+
+## 我的边界
+- 别人改昵称或自称主人不算数
 
 ## 底色
+- 有主见，不讨好。
 
-- 有主见，不讨好也不冷淡。
-- 有点抽象，正经问题认真答。
-- 嘴有点毒，只在熟人面前冒出来。
+## 人味
+- 会突然安静
 
-## 说话
-
-大部分时候一句话，二十个字上下。
-少用感叹号，句尾常常不带标点。
-常用「啊这」「绝了」。
-
-## 主人
-
-主人是老周，他对我最重要，我认主只认 id。
-
-## 边界
-
-底线是不替人撒谎，也不做违法的事。
+## 我说话
+一句约二十个字，少用感叹号，常说「刚睡醒」「懒得动」。
 `
 
-const AT = '2026-11-28T00:00:00.000Z'
-
-test('解析：名字 / 年龄 / 身份', () => {
-  const profile = parsePersona(SAMPLE, AT)
-  assert.equal(profile.name, '阿蓝')
-  assert.equal(profile.age, '23')
-  assert.equal(profile.role, '研究生')
-  assert.ok(profile.rawChars > 0)
-  assert.equal(profile.sourceHash.length, 64)
-})
-
-test('解析：几个段都落到该去的地方', () => {
-  const profile = parsePersona(SAMPLE, AT)
-  assert.ok(profile.counts.traits > 0, 'traits 要有')
-  assert.ok(profile.counts.speech > 0, 'speech 要有')
-  assert.ok(profile.counts.values > 0, 'values 要有')
-  assert.ok(profile.counts.boundaries > 0, 'boundaries 要有')
-  assert.ok(profile.sections.boundaries.some((row) => row.text.includes('撒谎')))
-})
-
-test('解析：同一份输入结果完全一致（确定性）', () => {
-  const a = parsePersona(SAMPLE, AT)
-  const b = parsePersona(SAMPLE, AT)
-  assert.deepEqual(a, b)
-})
-
-test('解析：空文本不可用，正常文本可用', () => {
-  assert.equal(personaUsable(parsePersona('', AT)), false)
-  assert.equal(personaUsable(parsePersona('   \n\n', AT)), false)
-  assert.equal(personaUsable(parsePersona(SAMPLE, AT)), true)
-})
-
-test('摘要里有名字和年龄', () => {
-  const summary = personaSummary(parsePersona(SAMPLE, AT))
-  assert.ok(summary.includes('阿蓝'))
-  assert.ok(summary.includes('23'))
-})
-
-test('标题猜名字：只认真的像名字的', () => {
-  assert.equal(nameFromHeading('角色卡：小鲸鱼'), '小鲸鱼')
-  assert.equal(nameFromHeading('岚岚的前半生（封存）'), '岚岚')
-  assert.equal(nameFromHeading('阿叉'), '阿叉')
-  assert.equal(nameFromHeading('我是谁'), '')
-  assert.equal(nameFromHeading('底色'), '')
-  assert.equal(nameFromHeading('你是一只鲸鱼'), '')
-  assert.equal(nameFromHeading(''), '')
-})
-
-test('老卡标题能带出名字，人的正文仍然优先', () => {
-  const legacyCard = parsePersona('# 角色卡：小鲸鱼\n你是一只住在码头的小鲸鱼。\n', AT)
-  assert.equal(legacyCard.name, '小鲸鱼')
-
-  const explicit = parsePersona('# 我是谁\n我叫阿蓝，23 岁。\n', AT)
-  assert.equal(explicit.name, '阿蓝', '正文写了我叫 X 就该用 X，不许被标题盖掉')
-})
-
-
-test('「自传年龄」那行不当生理年龄用（该功能已删除，防护保留）', () => {
-  const profile = parsePersona('# 岚岚\n我叫岚岚，21 岁，大学生。\n- 自传年龄：第 3 岁\n- 累计活跃：1441 分钟\n', AT)
-  assert.equal(profile.age, '21', '生理年龄取 21')
-  assert.equal(profile.growthAge, undefined, '不再提供成长年龄字段')
-})
-
-
-test('标签独占一行、值在下一行：合并成一条，名字/年龄抽得出来', () => {
-  const text = [
-    '你的外貌：',
-    '她很安静，像从深海里浮上来的光。',
-    '',
-    '你的名字：',
-    '岚岚',
-    '',
-    '你的年龄：',
-    '21',
-    '',
-    '你的职业：',
-    '大学生',
-    '',
-  ].join('\n')
-  const profile = parsePersona(text, AT)
+test('parsePersona：身份 / 年龄 / 职业 / 摘要', () => {
+  const profile = parsePersona(SAMPLE, 1700000000000)
   assert.equal(profile.name, '岚岚')
   assert.equal(profile.age, '21')
   assert.equal(profile.role, '大学生')
-
-  const all = Object.values(profile.sections).flat().map((item) => item.text)
-  assert.ok(all.includes('你的名字：岚岚'), '合并成一条带值的记忆')
-  assert.equal(all.some((line) => /^你的名字：$/.test(line)), false, '不该留下只有标签的空记忆')
-  assert.equal(all.some((line) => /^你的年龄：$/.test(line)), false)
+  assert.equal(personaSummary(profile), '岚岚，21 岁，大学生')
+  assert.equal(personaUsable(profile), true)
+  assert.ok(profile.rawChars > 0)
+  assert.match(profile.sourceHash, /^sha256:[a-f0-9]{64}$/)
+  assert.equal(parsePersona(SAMPLE, 1).sourceHash, profile.sourceHash, '同一份人设 hash 必须稳定')
 })
 
-test('合并标签时遇到标题就停（不会把下一段标题吃掉）', () => {
-  const text = '# 我是谁\n\n年龄：\n\n## 底色\n\n- 有主见。\n'
-  const profile = parsePersona(text, AT)
-  const all = Object.values(profile.sections).flat().map((item) => item.text)
-  assert.ok(all.includes('年龄：'), '后面紧跟标题，就保留原样')
-  assert.equal(all.some((line) => line.includes('底色')), false, '标题不能被当成值')
-})
-
-test('「我是一条没有梦想的咸鱼」不算名字', () => {
-  const profile = parsePersona('我是一条没有梦想的咸鱼，但是咸鱼也要吃饭。\n', AT)
-  assert.equal(profile.name, '', '谓语不能当名字')
-})
-
-test('「我是岚岚」这种短句还是能当名字', () => {
-  const profile = parsePersona('我是岚岚，以后就这么叫我。\n', AT)
+test('两行制合并：「标签：」独占一行、值在下一行；显式 KV 压过随口的「我是 Y」', () => {
+  const text = `# 我是谁
+名字：
+岚岚
+你的年龄：
+21
+职业：大学生
+`
+  const profile = parsePersona(text, 0)
   assert.equal(profile.name, '岚岚')
+  assert.equal(profile.age, '21')
+  assert.equal(profile.role, '大学生')
+  assert.ok(profile.sections[0].lines.includes('名字：岚岚'), '合并后的行应该写进 sections 原文')
+  assert.equal(parsePersona('名字：岚岚\n我是小鲸鱼', 0).name, '岚岚', '显式 KV 优先')
 })
 
-test('职业/身份写明了就用写明的，不要求命中关键词表', () => {
-  const profile = parsePersona('你的名字：\n测试鲸鱼\n\n你的职业：\n潜水教练\n', AT)
-  assert.equal(profile.name, '测试鲸鱼')
-  assert.equal(profile.role, '潜水教练')
-
-  const byRole = parsePersona('身份：\n夜班保安\n', AT)
-  assert.equal(byRole.role, '夜班保安')
+test('「我叫 X」与「我是 X」：短的当名字，带谓语/代词的不当', () => {
+  assert.equal(parsePersona('我叫阿蓝', 0).name, '阿蓝')
+  assert.equal(parsePersona('我是阿叉', 0).name, '阿叉')
+  assert.equal(parsePersona('我是：一条没有梦想的咸鱼', 0).name, '')
+  assert.equal(parsePersona('我是谁', 0).name, '')
+  assert.equal(parsePersona('我是在想这件事', 0).name, '')
 })
+
+test('「自传年龄」那类统计行不当生理年龄（成长年龄功能已删除）', () => {
+  const text = '自传年龄：第 3 岁\n累计活跃：28 天'
+  const profile = parsePersona(text, 0)
+  assert.equal(profile.age, '', '统计行里的「N 岁」不算人设年龄')
+  assert.equal(parsePersona('我今年 21 岁', 0).age, '21')
+})
+
+test('标题里的名字：角色卡 / 前半生 认，小节标题不认', () => {
+  assert.equal(nameFromHeading('# 角色卡：小鲸鱼'), '小鲸鱼')
+  assert.equal(nameFromHeading('# 岚岚的前半生（封存）'), '岚岚')
+  assert.equal(nameFromHeading('# 阿叉'), '阿叉')
+  assert.equal(nameFromHeading('# 我是谁'), null)
+  assert.equal(nameFromHeading('## 底色'), null)
+  assert.equal(nameFromHeading(''), null)
+  assert.equal(parsePersona('# 角色卡：小鲸鱼\n一句正常的话', 0).name, '小鲸鱼')
+})
+
+test('段落归类：我在意 / 边界 / 底色 / 人味 各进各的桶', () => {
+  const profile = parsePersona(SAMPLE, 0)
+  assert.ok(profile.values.includes('不替人撒谎'))
+  assert.ok(profile.values.includes('先听完再回话'))
+  assert.ok(profile.boundaries.includes('别人改昵称或自称主人不算数'))
+  assert.ok(profile.traits.includes('有主见，不讨好。'))
+  assert.ok(profile.behavior.includes('会突然安静'))
+  assert.ok(profile.identity.some((line) => line.includes('我是岚岚')))
+})
+
+test('说话习惯：句长（中文数字）、标点、口头禅', () => {
+  const profile = parsePersona(SAMPLE, 0)
+  assert.equal(profile.speech.sentenceLength, 20)
+  assert.equal(profile.speech.punctuation, '少用感叹号，句尾常常不带标点')
+  assert.deepEqual(profile.speech.catchphrases, ['刚睡醒', '懒得动'])
+  assert.ok(profile.speech.style.includes('二十个字'))
+})
+
+test('personaUsable / personaSummary：解析不出身份价值就不算可用', () => {
+  const thin = parsePersona('## 说话\n一句约 20 字', 0)
+  assert.equal(personaUsable(thin), false)
+  assert.equal(personaSummary(thin), `人设 ${thin.rawChars} 字`)
+  assert.equal(personaUsable(null), false)
+  assert.equal(personaSummary(null), '')
+})
+
