@@ -207,7 +207,7 @@ test('注入：分层段落都在，L3 正文一个字都不进', () => {
   const text = engine.promptText()
   assert.ok(text.includes('L1 · 事实'))
   assert.ok(text.includes('L2 · 近期'))
-  assert.ok(text.includes('自传年龄'), '年龄行还在')
+  assert.ok(!text.includes('自传年龄'), '年龄行已删除')
   assert.ok(!text.includes('这段是逐字原文'), '逐字正文不该出现')
   assert.ok(text.length <= Number(engine.config.injectMaxChars))
 })
@@ -218,7 +218,6 @@ test('最高指令：渲染受字数限制，写盘只动标记之间', () => {
     values: ['不替人撒谎', '先听完再回话'],
     topics: [{ topic: '记忆分层', score: 6 }],
     recent: ['tool fish_status', 'user 问了一句'],
-    age: 2,
     maxChars: 420,
     now: AT,
   })
@@ -243,7 +242,7 @@ test('最高指令：渲染受字数限制，写盘只动标记之间', () => {
   assert.equal(second.changed, false)
 
   // 换一段：只替换块，正文保留
-  const next = renderBlock({ identity: '换了个人', age: 3, maxChars: 420, now: AT })
+  const next = renderBlock({ identity: '换了个人', maxChars: 420, now: AT })
   writeBlock({ file, block: next, now: AT + 2000 })
   const final = fs.readFileSync(file, 'utf8')
   assert.ok(final.includes('原有内容不能动'))

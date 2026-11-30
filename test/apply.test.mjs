@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -138,15 +138,52 @@ function seedOnly() {
   return { dir, tools, routes, listeners, dispose }
 }
 
-test('装配：九个工具 + 一个提示段 + 一条路由', () => {
+test('装配：十一个工具 + 一个提示段 + 一条路由', () => {
   const { tools, sections, routes, dispose } = setup()
   const names = Array.from(tools.keys()).sort()
-  assert.deepEqual(names, ['fish_audit', 'fish_brief', 'fish_cycle', 'fish_hot', 'fish_recall', 'fish_revise', 'fish_status', 'fish_verbatim', 'fish_verify'])
+  assert.deepEqual(names, [
+    'fish_audit',
+    'fish_brief',
+    'fish_contract',
+    'fish_cycle',
+    'fish_hot',
+    'fish_read_fish',
+    'fish_recall',
+    'fish_revise',
+    'fish_status',
+    'fish_verbatim',
+    'fish_verify',
+  ])
   assert.equal(sections.length, 1)
   assert.equal(sections[0].name, 'fish-memory-core')
   assert.equal(routes.length, 1)
   assert.equal(routes[0].path, '/fish/api')
   assert.equal(typeof sections[0].text, 'function')
+  dispose()
+})
+
+test('HTTP：契约接口（无包时也不 404）', async () => {
+  const { routes, dispose } = setup()
+  const status = await callRoute(routes[0], { url: 'http://127.0.0.1/fish/api/contract/status' })
+  assert.equal(status.status, 200)
+
+  const call = await callRoute(routes[0], {
+    method: 'POST',
+    url: 'http://127.0.0.1/fish/api/contract',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ method: 'recall', query: '随便' }),
+  })
+  assert.equal(call.status, 200)
+  assert.equal(typeof call.json, 'object')
+
+  const bad = await callRoute(routes[0], {
+    method: 'POST',
+    url: 'http://127.0.0.1/fish/api/contract',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ method: '不存在的' }),
+  })
+  assert.equal(bad.status, 200)
+  assert.equal(bad.json.ok, false)
   dispose()
 })
 

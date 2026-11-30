@@ -158,7 +158,6 @@ function emptyStatus(packs, config, stateDir) {
     memory: null,
     cycle: {
       cycles: 0,
-      age: null,
       lastTickAt: null,
       lastEventAt: null,
       lastObservationAt: null,
@@ -530,6 +529,183 @@ export function apply(ctx, config = {}) {
     }),
   )
 
+  // 读取大肥鱼：把 dsh-fish 的 events.jsonl 新行读进本包（只读源文件）
+  disposers.push(
+    ctx.tools.register({
+      name: 'fish_read_fish',
+      description:
+        'Read new lines from the dsh-fish events file (configured as fishSourceFile) into the ACTIVE pack: byte-cursor incremental, deduped by id, append-only. The source file is never modified. Returns read/imported/skipped counts.',
+      parameters: params({
+        limit: { type: 'integer', description: 'Max new lines this run, 1-5000. Defaults to fishReadLimit.' },
+      }),
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) =>
+          textBlocks(
+            value?.ok
+              ? `读了 ${value.read ?? 0} 条，入库 ${value.imported ?? 0} 条，跳过 ${value.skipped ?? 0} 条（累计 ${value.total ?? 0}）`
+              : `没读成：${value?.reason ?? 'unknown'}${value?.file ? `（${value.file}）` : ''}`,
+          ),
+      },
+      execute: (args) => {
+        const engine = activeEngine()
+        if (!engine) return noPack()
+        return engine.readFishEvents({ limit: args?.limit })
+      },
+    }),
+  )
+
+  // 兼容层契约：文档 1 §7 的六个接口，一个工具入口（方法名 + 参数）
+  disposers.push(
+    ctx.tools.register({
+      name: 'fish_contract',
+      description:
+        'Memory contract for the ACTIVE pack (additive, does not change existing tools). Methods: append_event (content/source), recall (query/limit, returns evidence + quota + dedupe stats), trace (id, walks source_event_ids back to origin), submit_cognition (kind judgment|reflection|verification + content + sourceEventIds + confidence), request_persona_change (registers a pending request; never auto-applies), list_persona_changes (state filter), decide_persona_change (approve/deny; status only), apply_persona_change (land an approved change as a NEW sealed card version; history untouched), cross_persona_request / cross_persona_confirm / cross_persona_read / cross_persona_list (TTL one-shot token for reading another persona; default deny), seal / restore (id + reason; seal hides from recall but stays traceable), rollback (cardKind + toVersion; appends a new head copying an old version). Every write appends a hash-chained audit record.',
+      parameters: params(
+        {
+          method: {
+            type: 'string',
+            enum: [
+              'append_event',
+              'recall',
+              'trace',
+              'submit_cognition',
+              'request_persona_change',
+              'list_persona_changes',
+              'decide_persona_change',
+              'apply_persona_change',
+              'cross_persona_request',
+              'cross_persona_confirm',
+              'cross_persona_read',
+              'cross_persona_list',
+              'seal',
+              'restore',
+              'rollback',
+            ],
+            description: 'Which contract method to call.',
+          },
+          content: { type: 'string', description: 'append_event / submit_cognition: the text.' },
+          source: { type: 'string', description: 'append_event: who produced it (agent / dsh-fish / user / system).' },
+          sessionId: { type: 'string', description: 'append_event: which session it came from.' },
+          personaId: { type: 'string', description: 'Optional persona id; must match the active pack or the call is denied.' },
+          query: { type: 'string', description: 'recall: what to look for.' },
+          limit: { type: 'integer', description: 'recall: how many results at most.' },
+          id: { type: 'string', description: 'trace / seal / restore: record id.' },
+          kind: { type: 'string', enum: ['judgment', 'reflection', 'verification'], description: 'submit_cognition: cognition kind.' },
+          sourceEventIds: { type: 'array', items: { type: 'string' }, description: 'submit_cognition: event ids this came from.' },
+          confidence: { type: 'number', description: 'submit_cognition: 0-1.' },
+          reason: { type: 'string', description: 'request_persona_change / seal / restore: why.' },
+          target: { type: 'string', description: 'request_persona_change: which card (persona / character).' },
+          change: { type: 'object', additionalProperties: true, description: 'request_persona_change: what to change.' },
+          evidence: { type: 'array', items: { type: 'string' }, description: 'request_persona_change: supporting ids.' },
+          cardKind: { type: 'string', enum: ['memory', 'persona', 'character'], description: 'rollback: which card chain.' },
+          targetPersonaId: { type: 'string', description: 'cross_persona_request / cross_persona_read: the other persona pack id.' },
+          requestId: { type: 'string', description: 'cross_persona_confirm: the pending request id.' },
+          token: { type: 'string', description: 'cross_persona_read: the one-shot grant token.' },
+          toVersion: { type: 'integer', description: 'rollback: restore content from this historical version (a new head version is appended).' },
+          approve: { type: 'boolean', description: 'decide_persona_change: true = approve, false = deny. Defaults to true.' },
+          note: { type: 'string', description: 'decide_persona_change: optional one-line note.' },
+          state: { type: 'string', description: 'list_persona_changes: filter by state (pending / approved / denied).' },
+        },
+        ['method'],
+      ),
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) => textBlocks(JSON.stringify(value, null, 2)),
+      },
+      execute: (args) => {
+        const engine = activeEngine()
+        if (!engine) return noPack()
+        const method = String(args?.method ?? '')
+        const contract = engine.contract
+        if (!contract) return { ok: false, reason: 'contract-unavailable' }
+        if (method === 'append_event') {
+          return contract.appendEvent({ content: args.content, source: args.source, sessionId: args.sessionId, personaId: args.personaId })
+        }
+        if (method === 'recall') return contract.recall({ query: args.query, limit: args.limit, personaId: args.personaId })
+        if (method === 'trace') return contract.trace({ id: args.id })
+        if (method === 'submit_cognition') {
+          return contract.submitCognition({
+            kind: args.kind,
+            content: args.content,
+            sourceEventIds: args.sourceEventIds,
+            confidence: args.confidence,
+            personaId: args.personaId,
+          })
+        }
+        if (method === 'request_persona_change') {
+          return contract.requestPersonaChange({
+            target: args.target,
+            change: args.change,
+            reason: args.reason,
+            evidence: args.evidence,
+            personaId: args.personaId,
+          })
+        }
+        if (method === 'seal') return contract.seal({ id: args.id, reason: args.reason })
+        if (method === 'restore') return contract.restore({ id: args.id, reason: args.reason })
+        if (method === 'list_persona_changes') return contract.listPersonaChanges({ state: args.state })
+        if (method === 'decide_persona_change') {
+          return contract.decidePersonaChange({
+            id: args.id,
+            approve: args.approve !== false,
+            note: args.note,
+            by: args.by,
+            personaId: args.personaId,
+          })
+        }
+        if (method === 'apply_persona_change') return contract.applyPersonaChange({ id: args.id, by: args.by, personaId: args.personaId })
+        if (method === 'cross_persona_request') return contract.crossPersonaRequest({ targetPersonaId: args.targetPersonaId, reason: args.reason, memoryIds: args.sourceEventIds })
+        if (method === 'cross_persona_confirm') {
+          return contract.crossPersonaConfirm({ requestId: args.requestId ?? args.id, approve: args.approve !== false, by: args.by })
+        }
+        if (method === 'cross_persona_read') return contract.crossPersonaRead({ token: args.token, targetPersonaId: args.targetPersonaId })
+        if (method === 'cross_persona_list') return contract.crossPersonaList()
+        if (method === 'rollback') {
+          return contract.rollback({ kind: args.cardKind, toVersion: args.toVersion, reason: args.reason, personaId: args.personaId })
+        }
+        return { ok: false, reason: 'unknown-method', method }
+      },
+    }),
+  )
+
+  // 契约分发：工具和 HTTP 共用同一份
+  const contractCall = (args = {}) => {
+    const engine = activeEngine()
+    if (!engine) return noPack()
+    const contract = engine.contract
+    const method = String(args?.method ?? '')
+    if (!contract) return { ok: false, reason: 'contract-unavailable' }
+    if (method === 'append_event') {
+      return contract.appendEvent({ content: args.content, source: args.source, sessionId: args.sessionId, personaId: args.personaId })
+    }
+    if (method === 'recall') return contract.recall({ query: args.query, limit: args.limit, personaId: args.personaId })
+    if (method === 'trace') return contract.trace({ id: args.id })
+    if (method === 'submit_cognition') {
+      return contract.submitCognition({ kind: args.kind, content: args.content, sourceEventIds: args.sourceEventIds, confidence: args.confidence, personaId: args.personaId })
+    }
+    if (method === 'request_persona_change') {
+      return contract.requestPersonaChange({ target: args.target, change: args.change, reason: args.reason, evidence: args.evidence, personaId: args.personaId })
+    }
+    if (method === 'seal') return contract.seal({ id: args.id, reason: args.reason })
+    if (method === 'restore') return contract.restore({ id: args.id, reason: args.reason })
+    if (method === 'list_persona_changes') return contract.listPersonaChanges({ state: args.state })
+    if (method === 'decide_persona_change') {
+      return contract.decidePersonaChange({ id: args.id, approve: args.approve !== false, note: args.note, by: args.by, personaId: args.personaId })
+    }
+    if (method === 'apply_persona_change') return contract.applyPersonaChange({ id: args.id, by: args.by, personaId: args.personaId })
+    if (method === 'cross_persona_request') return contract.crossPersonaRequest({ targetPersonaId: args.targetPersonaId, reason: args.reason, memoryIds: args.sourceEventIds })
+    if (method === 'cross_persona_confirm') {
+      return contract.crossPersonaConfirm({ requestId: args.requestId ?? args.id, approve: args.approve !== false, by: args.by })
+    }
+    if (method === 'cross_persona_read') return contract.crossPersonaRead({ token: args.token, targetPersonaId: args.targetPersonaId })
+    if (method === 'cross_persona_list') return contract.crossPersonaList()
+    if (method === 'rollback') {
+      return contract.rollback({ kind: args.cardKind, toVersion: args.toVersion, reason: args.reason, personaId: args.personaId })
+    }
+    return { ok: false, reason: 'unknown-method', method }
+  }
+
   // ---- HTTP：只读接口 + 人设包管理 ---------------------------------------
   //
   // 注意：必须用 handler 路由，不能用 resource —— resource 在 HTTP 层只接
@@ -748,6 +924,61 @@ export function apply(ctx, config = {}) {
           return send(res, status, { ...result, agents: engine.agentsInfo() })
         }
 
+        // 兼容层契约：{method, ...params}
+        if (pathname === '/fish/api/contract') {
+          const parsed = await readJsonBody(req, res)
+          if (!parsed.ok) return undefined
+          return send(res, 200, contractCall(parsed.body))
+        }
+
+        // 人格变更申请：批准 / 拒绝（只改状态，不自动改卡）
+        if (pathname === '/fish/api/contract/changes/decide') {
+          const parsed = await readJsonBody(req, res)
+          if (!parsed.ok) return undefined
+          return send(
+            res,
+            200,
+            contractCall({
+              method: 'decide_persona_change',
+              id: parsed.body.id,
+              approve: parsed.body.approve !== false,
+              note: parsed.body.note,
+            }),
+          )
+        }
+
+        // 把已批准的变更真正落到卡片
+        if (pathname === '/fish/api/contract/apply') {
+          const parsed = await readJsonBody(req, res)
+          if (!parsed.ok) return undefined
+          return send(res, 200, contractCall({ method: 'apply_persona_change', id: parsed.body.id, by: parsed.body.by }))
+        }
+
+        // 跨人格令牌：确认或拒绝
+        if (pathname === '/fish/api/contract/cross-persona/confirm') {
+          const parsed = await readJsonBody(req, res)
+          if (!parsed.ok) return undefined
+          return send(
+            res,
+            200,
+            contractCall({
+              method: 'cross_persona_confirm',
+              requestId: parsed.body.requestId,
+              approve: parsed.body.approve !== false,
+              by: parsed.body.by,
+            }),
+          )
+        }
+
+        // 读取大肥鱼：立刻读一次
+        if (pathname === '/fish/api/read-fish') {
+          const parsed = await readJsonBody(req, res)
+          if (!parsed.ok) return undefined
+          const engine = activeEngine()
+          if (!engine) return send(res, 409, { ok: false, error: 'no-pack' })
+          return send(res, 200, engine.readFishEvents({ limit: parsed.body.limit }))
+        }
+
         return send(res, 404, { ok: false, error: 'not-found' })
       }
 
@@ -759,6 +990,29 @@ export function apply(ctx, config = {}) {
 
           const engine = activeEngine()
           if (pathname === '/fish/api/status') return send(res, 200, statusPayload())
+          if (pathname === '/fish/api/read-fish') {
+            if (!engine) return send(res, 200, { enabled: false, file: null, source: { exists: false }, cursor: null })
+            return send(res, 200, engine.readFishStatus())
+          }
+          if (pathname === '/fish/api/contract/cross-persona') {
+            if (!engine) return send(res, 200, { ok: true, pending: [], tokens: [] })
+            return send(res, 200, engine.contract.crossPersonaList())
+          }
+          if (pathname === '/fish/api/contract/changes') {
+            if (!engine) return send(res, 200, { ok: true, total: 0, pending: 0, items: [] })
+            return send(res, 200, engine.contract.listPersonaChanges({ state: url.searchParams.get('state') ?? '' }))
+          }
+          if (pathname === '/fish/api/contract/status') {
+            if (!engine) return send(res, 200, noPack())
+            const contract = engine.contract
+            return send(res, 200, {
+              ok: true,
+              version: contract.version,
+              packId: contract.packId,
+              methods: ['append_event', 'recall', 'trace', 'submit_cognition', 'request_persona_change', 'seal', 'restore', 'rollback'],
+              files: contract.files,
+            })
+          }
           if (pathname === '/fish/api/packs') return send(res, 200, store.overview())
           if (!engine) {
             if (pathname === '/fish/api/cards') {
@@ -821,7 +1075,12 @@ export function apply(ctx, config = {}) {
           url.pathname.startsWith('/fish/api/packs/') ||
           url.pathname === '/fish/api/trash/purge' ||
           url.pathname === '/fish/api/migrate' ||
-          url.pathname === '/fish/api/agents/rebuild'
+          url.pathname === '/fish/api/agents/rebuild' ||
+          url.pathname === '/fish/api/contract' ||
+          url.pathname === '/fish/api/contract/changes/decide' ||
+          url.pathname === '/fish/api/contract/apply' ||
+          url.pathname === '/fish/api/read-fish' ||
+          url.pathname === '/fish/api/contract/cross-persona/confirm'
 
         if (isWritePath) {
           if (method === 'GET' || method === 'HEAD') {
@@ -894,6 +1153,20 @@ export function apply(ctx, config = {}) {
       }
     }, Math.max(60_000, interval))
     timer.unref?.()
+  }
+
+  // ---- 定时：每 fishReadIntervalMs 读一次大肥鱼 -------------------------
+  const fishInterval = Number(config.fishReadIntervalMs ?? 15 * 60 * 1000)
+  if (fishInterval > 0 && String(config.fishSourceFile ?? '').trim()) {
+    const fishTimer = setInterval(() => {
+      try {
+        activeEngine()?.readFishEvents({})
+      } catch {
+        /* 读失败下一跳再试 */
+      }
+    }, Math.max(60_000, fishInterval))
+    fishTimer.unref?.()
+    disposers.push(() => clearInterval(fishTimer))
   }
 
   if (migration) ctx.logger?.info?.('fish-memory 老数据已迁移到人设包 %s', migration.id)

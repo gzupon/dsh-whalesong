@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nameFromHeading, parseGrowthAge, parsePersona, personaSummary, personaUsable } from '../lib/persona.js'
+import { nameFromHeading, parsePersona, personaSummary, personaUsable } from '../lib/persona.js'
 
 const SAMPLE = `# 我是谁
 
@@ -85,22 +85,10 @@ test('老卡标题能带出名字，人的正文仍然优先', () => {
 })
 
 
-test('自传年龄不当人设年龄用', () => {
+test('「自传年龄」那行不当生理年龄用（该功能已删除，防护保留）', () => {
   const profile = parsePersona('# 岚岚\n我叫岚岚，21 岁，大学生。\n- 自传年龄：第 3 岁\n- 累计活跃：1441 分钟\n', AT)
   assert.equal(profile.age, '21', '生理年龄取 21')
-  assert.equal(profile.growthAge, 3, '自传年龄单独存')
-})
-
-test('没有自传年龄时 growthAge 是 null', () => {
-  const profile = parsePersona('# 我是谁\n我叫阿蓝，23 岁。\n', AT)
-  assert.equal(profile.growthAge, null)
-})
-
-test('parseGrowthAge：认「第 N 岁」，不认生理年龄', () => {
-  assert.equal(parseGrowthAge('自传年龄：第 3 岁'), 3)
-  assert.equal(parseGrowthAge('自传年龄: 12 岁'), 12)
-  assert.equal(parseGrowthAge('我叫岚岚，21 岁'), null)
-  assert.equal(parseGrowthAge(''), null)
+  assert.equal(profile.growthAge, undefined, '不再提供成长年龄字段')
 })
 
 

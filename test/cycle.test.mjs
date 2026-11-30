@@ -196,40 +196,21 @@ test('检索：能按字面找回记忆', () => {
   assert.ok(hits.hits.length > 0)
 })
 
-test('成长年龄：接着旧自传年龄长，每完成一轮 +1', () => {
+test('不再有「自传年龄」：状态与注入里都没有年龄', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-age-'))
   const seed = '# 岚岚\n我叫岚岚，21 岁，大学生。\n## 自传\n自传年龄：第 3 岁\n'
   const engine = new FishMemory({ stateDir: dir, config: { cycleMs: 0 } })
   engine.bootstrap({ personaText: seed })
 
-  assert.equal(engine.status().cycle.age, 3, '建卡时接着旧自传年龄')
-  assert.ok(engine.promptText().includes('自传年龄：第 3 岁'))
+  assert.equal(engine.status().cycle.age, undefined, 'status 里不再有成长年龄')
+  assert.ok(!engine.promptText().includes('每完成一次成长循环 +1'), '注入里不再有年龄行')
   assert.ok(engine.status().persona.summary.includes('21'), '人设生理年龄还是 21')
 
   engine.ingestEvent({ source: 'user', text: '今天干了点活', isOwner: true })
   engine.evaluate()
   engine.revise({ text: '我把今天这点活记下了。', evidence: [engine.pendingBrief().brief.memories[0].id] })
-  assert.equal(engine.status().cycle.age, 4)
-  assert.ok(engine.promptText().includes('自传年龄：第 4 岁'))
-
-  engine.updatePolicy({ rules: { cooldownMs: 0 } })
-  engine.ingestEvent({ source: 'user', text: '又干了一点', isOwner: true })
-  engine.evaluate()
-  engine.revise({ text: '我又把这点活记下了。', evidence: [engine.pendingBrief().brief.memories[0].id] })
-  assert.equal(engine.status().cycle.age, 5)
+  assert.equal(engine.status().cycle.cycles, 1, '轮次还在涨')
   assert.equal(engine.verify().ok, true)
-})
-
-test('成长年龄：没有自传年龄就从第 1 岁开始；导入不算一轮', () => {
-  const { engine } = fresh()
-  engine.bootstrap()
-  assert.equal(engine.status().cycle.age, 1)
-
-  const imported = engine.importLegacyMemories({
-    records: [{ id: 'x1', text: '一条旧记忆', at: new Date(Date.now() - 86400000).toISOString() }],
-  })
-  assert.equal(imported.ok, true)
-  assert.equal(engine.status().cycle.age, 1, '导入不是成长循环，不该涨年龄')
 })
 
 test('第二轮会新建单并登记（复用只认还开着的单）', () => {

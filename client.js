@@ -653,6 +653,9 @@ window.__ModuleLoader__.load({
       var state = useState({ loading: true, error: null, status: null, chains: null, trash: null })
       var view = state[0]
       var setView = state[1]
+      var fishState = useState({ busy: false, msg: null })
+      var fishView = fishState[0]
+      var setFishView = fishState[1]
 
       function refresh() {
         setView(function (prev) {
@@ -681,7 +684,27 @@ window.__ModuleLoader__.load({
         refresh()
       }, [])
 
+      function readFishNow() {
+        if (fishView.busy) return
+        setFishView({ busy: true, msg: null })
+        apiPost('/read-fish', {})
+          .then(function (result) {
+            setFishView({
+              busy: false,
+              msg:
+                result && result.ok
+                  ? '读了 ' + (result.read || 0) + ' 条，入库 ' + (result.imported || 0) + ' 条，跳过 ' + (result.skipped || 0) + ' 条'
+                  : '没读成：' + ((result && result.reason) || '未知'),
+            })
+            refresh()
+          })
+          .catch(function (err) {
+            setFishView({ busy: false, msg: '没读成：' + errorText(err) })
+          })
+      }
+
       var status = view.status
+      var readFish = (status && status.readFish) || { enabled: false, file: null, cursor: {}, source: { exists: false }, intervalMs: 900000 }
 
       var head = h(
         'div',
@@ -765,7 +788,6 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'fm-grid' },
-            h('div', { className: 'fm-cell' }, h('span', null, '自传年龄'), h('b', null, cycle.age ? '第 ' + cycle.age + ' 岁' : '—')),
             h('div', { className: 'fm-cell' }, h('span', null, '已完成轮次'), h('b', null, String(cycle.cycles || 0))),
             h('div', { className: 'fm-cell' }, h('span', null, '待写回'), h('b', null, cycle.pending ? '1' : '0')),
             h('div', { className: 'fm-cell' }, h('span', null, '工单'), h('b', null, String(status.tickets.open || 0))),
@@ -895,6 +917,34 @@ window.__ModuleLoader__.load({
 
       body.push(
         h(
+          Section,
+          { title: '读取大肥鱼', meta: readFish.enabled ? ((readFish.cursor && readFish.cursor.imported) ? '累计 ' + readFish.cursor.imported + ' 条' : '还没读过') : '未配置' },
+          h(Item, { label: '源文件' }, readFish.file || '未配置（fishSourceFile）'),
+          h(
+            Item,
+            { label: '文件状态' },
+            readFish.source && readFish.source.exists
+              ? Math.round((readFish.source.size || 0) / 1024) + ' KB · 最后修改 ' + String(readFish.source.modifiedAt || '').slice(0, 16).replace('T', ' ')
+              : '读不到这个文件',
+          ),
+          h(Item, { label: '上次读取' }, String((readFish.cursor && readFish.cursor.lastRunAt) || '还没读过').slice(0, 19).replace('T', ' ')),
+          h(
+            Item,
+            { label: '游标' },
+            '第 ' + ((readFish.cursor && readFish.cursor.offset) || 0) + ' 字节 · 已入库 ' + ((readFish.cursor && readFish.cursor.imported) || 0) + ' 条 · 跳过 ' + ((readFish.cursor && readFish.cursor.skipped) || 0) + ' 条',
+          ),
+          h(
+            'div',
+            { className: 'fm-row', style: { flexDirection: 'row', gap: '10px', alignItems: 'center' } },
+            h('button', { className: 'fm-btn fm-primary', disabled: fishView.busy, onClick: readFishNow }, fishView.busy ? '读取中…' : '立刻读一次'),
+            h('span', { className: 'fm-muted' }, '每 ' + Math.round((readFish.intervalMs || 900000) / 60000) + ' 分钟自动读一次（只读源文件，不写它）'),
+          ),
+          fishView.msg ? h('div', { className: 'fm-muted' }, fishView.msg) : null,
+        ),
+      )
+
+      body.push(
+        h(
           'div',
           { className: 'fm-note' },
           '卡片本身永远不可改：写入只走记忆角色的 fish_revise，手改文件会被复算成死档。'
@@ -942,6 +992,11 @@ window.__ModuleLoader__.load({
         hits: null,
         rebuildBusy: false,
         rebuildMsg: null,
+        changes: null,
+        changesMsg: null,
+        decideBusy: '',
+        cross: null,
+        crossMsg: '',
       })
       var view = state[0]
       var setView = state[1]
@@ -967,8 +1022,78 @@ window.__ModuleLoader__.load({
           })
       }
 
+      function loadChanges() {
+        fetch(API + '/contract/changes', { cache: 'no-store' })
+          .then(readJson)
+          .then(function (data) {
+            patch({ changes: data })
+          })
+          .catch(function (err) {
+            patch({ changes: { items: [], pending: 0, error: errorText(err) } })
+          })
+      }
+
+      function decide(id, approve) {
+        if (view.decideBusy) return
+        patch({ decideBusy: id })
+        apiPost('/contract/changes/decide', { id: id, approve: approve })
+          .then(function (result) {
+            patch({
+              decideBusy: '',
+              changesMsg: result && result.ok ? (approve ? '已批准（人格卡不会自动改）' : '已拒绝') : '没成功：' + ((result && result.reason) || '未知'),
+            })
+            load()
+            loadChanges()
+          })
+          .catch(function (err) {
+            patch({ decideBusy: '', changesMsg: '没成功：' + errorText(err) })
+          })
+      }
+
+      function loadCross() {
+        fetch(API + '/contract/cross-persona', { cache: 'no-store' })
+          .then(readJson)
+          .then(function (data) {
+            patch({ cross: data })
+          })
+          .catch(function (err) {
+            patch({ cross: { pending: [], tokens: [], error: errorText(err) } })
+          })
+      }
+
+      function applyChange(id) {
+        if (view.decideBusy) return
+        patch({ decideBusy: id })
+        apiPost('/contract/apply', { id: id })
+          .then(function (result) {
+            patch({
+              decideBusy: '',
+              changesMsg: result && result.ok ? '已落地：卡片升到 v' + (result.card && result.card.newVersion) : '没成：' + ((result && result.reason) || '未知'),
+            })
+            load()
+            loadChanges()
+          })
+          .catch(function (err) {
+            patch({ decideBusy: '', changesMsg: '没成：' + errorText(err) })
+          })
+      }
+
+      function decideCross(id, approve) {
+        patch({ decideBusy: id })
+        apiPost('/contract/cross-persona/confirm', { requestId: id, approve: approve })
+          .then(function (result) {
+            patch({ decideBusy: '', crossMsg: result && result.ok ? (approve ? '已发一张令牌（10 分钟、一次性）' : '已拒绝') : '没成：' + ((result && result.reason) || '未知') })
+            loadCross()
+          })
+          .catch(function (err) {
+            patch({ decideBusy: '', crossMsg: '没成：' + errorText(err) })
+          })
+      }
+
       useEffect(function () {
         load()
+        loadChanges()
+        loadCross()
       }, [])
 
       function search() {
@@ -1015,6 +1140,8 @@ window.__ModuleLoader__.load({
       var topics = status.topics || { top: [], size: 0 }
       var actions = status.actions || []
       var agents = status.agents || {}
+      var changes = view.changes || { items: [], pending: 0 }
+      var cross = view.cross || { pending: [], tokens: [] }
 
       var layerCell = function (key, label, value, sub) {
         return h(
@@ -1165,6 +1292,99 @@ window.__ModuleLoader__.load({
               )
             : h('div', { className: 'fm-muted' }, '插件配置里 agentsFile 留空 = 关闭。填一个 AGENTS.md 路径才会写。'),
           h('div', { className: 'fm-muted' }, '只替换标记之间那段，标记外的内容一个字不动；每次写前留 .bak 备份。'),
+        ),
+
+        h(
+          Section,
+          { title: '人格变更申请', meta: changes.pending ? changes.pending + ' 条待批' : '没有待批' },
+          (changes.items || []).length === 0
+            ? h('div', { className: 'fm-muted' }, '没有申请。认知层想改人格/性格时，会先登记到这里等你点头。')
+            : h(
+                'div',
+                { className: 'fm-list' },
+                (changes.items || []).map(function (row) {
+                  var stateLabel = row.state === 'pending' ? '待批' : row.state === 'approved' ? '已批准' : '已拒绝'
+                  return h(
+                    'div',
+                    { key: row.id, className: 'fm-item' },
+                    h('span', { className: 'k' }, stateLabel),
+                    h(
+                      'span',
+                      { className: 'v' },
+                      (row.target || '?') + ' · ' + (row.reason || '没写理由'),
+                      h('span', { className: 'fm-muted' }, ' · ' + String(row.created_at || '').slice(0, 16).replace('T', ' ')),
+                      row.state === 'pending'
+                        ? h(
+                            'span',
+                            { style: { display: 'inline-flex', gap: '6px', marginLeft: '8px' } },
+                            h(
+                              'button',
+                              { className: 'fm-btn fm-primary', disabled: Boolean(view.decideBusy), onClick: function () { decide(row.id, true) } },
+                              '批准',
+                            ),
+                            h(
+                              'button',
+                              { className: 'fm-btn', disabled: Boolean(view.decideBusy), onClick: function () { decide(row.id, false) } },
+                              '拒绝',
+                            ),
+                          )
+                        : row.state === 'approved'
+                          ? h(
+                              'span',
+                              { style: { display: 'inline-flex', gap: '6px', marginLeft: '8px' } },
+                              h(
+                                'button',
+                                { className: 'fm-btn fm-primary', disabled: Boolean(view.decideBusy), onClick: function () { applyChange(row.id) } },
+                                '落地到卡片',
+                              ),
+                            )
+                          : null,
+                    ),
+                  )
+                }),
+              ),
+          view.changesMsg ? h('div', { className: 'fm-muted' }, view.changesMsg) : null,
+          h('div', { className: 'fm-muted' }, '批准只改状态并留审计；真正改人格卡仍然要人来做——这一页不会自动改卡。'),
+        ),
+
+        h(
+          Section,
+          { title: '跨人格读取申请', meta: (cross.pending || []).length ? cross.pending.length + ' 条待确认' : '没有待确认' },
+          (cross.pending || []).length === 0
+            ? h('div', { className: 'fm-muted' }, '没有申请。想读另一套人格的记忆，得先在这里点头；令牌 10 分钟、一次性。')
+            : h(
+                'div',
+                { className: 'fm-list' },
+                (cross.pending || []).map(function (row) {
+                  return h(
+                    'div',
+                    { key: row.id, className: 'fm-item' },
+                    h('span', { className: 'k' }, '待确认'),
+                    h(
+                      'span',
+                      { className: 'v' },
+                      '→ ' + (row.targetPersonaId || '?'),
+                      h('span', { className: 'fm-muted' }, ' · ' + (row.reason || '没写理由')),
+                      h(
+                        'span',
+                        { style: { display: 'inline-flex', gap: '6px', marginLeft: '8px' } },
+                        h(
+                          'button',
+                          { className: 'fm-btn fm-primary', disabled: Boolean(view.decideBusy), onClick: function () { decideCross(row.id, true) } },
+                          '给令牌',
+                        ),
+                        h(
+                          'button',
+                          { className: 'fm-btn', disabled: Boolean(view.decideBusy), onClick: function () { decideCross(row.id, false) } },
+                          '拒绝',
+                        ),
+                      ),
+                    ),
+                  )
+                }),
+              ),
+          (cross.tokens || []).length ? h('div', { className: 'fm-muted' }, '现存令牌 ' + cross.tokens.length + ' 张（每张一次性，用完即废）') : null,
+          view.crossMsg ? h('div', { className: 'fm-muted' }, view.crossMsg) : null,
         ),
 
         h(

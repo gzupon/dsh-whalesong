@@ -57,6 +57,22 @@
         # 留空 = 关闭。填你工作区 AGENTS.md 的绝对路径就会往里写那一块
         agentsFile: ''
         agentsMaxChars: 1200
+        # —— 检索配额与证据（文档 1 §9）——
+        retrievalQuota: 6
+        retrievalMaxChars: 800
+        retrievalMinScore: 0.15
+        halfLifeDays: 30
+        # seal_only = 只封存，禁止物理删除
+        forgettingMode: seal_only
+        auditHashChain: true
+        # —— 读取大肥鱼（dsh-fish 的 events.jsonl）——
+        fishSourceFile: '<数据目录>/dsh-fish/events.jsonl'
+        # 多久读一次（毫秒）；默认 15 分钟
+        fishReadIntervalMs: 900000
+        # 单次最多读多少条
+        fishReadLimit: 500
+        # 跳过机器记账行（sched/browsed/seen/use），只搬有内容的经历
+        fishSkipNoise: true
         # —— 审计流 ——
         auditMaxBytes: 2097152
         auditKeep: 5
