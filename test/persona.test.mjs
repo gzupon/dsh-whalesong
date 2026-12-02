@@ -1,114 +1,87 @@
-/**
- * lib/persona.js —— 人设解析。
- * 这一层只认「人设里明写的东西」：宁可空着，也不猜错名字/年龄。
- */
-import assert from 'node:assert/strict'
 import test from 'node:test'
+import assert from 'node:assert/strict'
 
-import {
-  nameFromHeading,
-  parsePersona,
-  personaSummary,
-  personaUsable,
-} from '../lib/persona.js'
+import { loadMaterials } from '../lib/dshfish.js'
+import { extractSubstrate, parsePersona, personaUsable, stripConfigTail } from '../lib/persona.js'
+import { makeSource, removeDir } from './helpers.mjs'
 
-const SAMPLE = `# 角色卡：岚岚
+function withSource(options, run) {
+  const root = makeSource(options)
+  try {
+    return run(loadMaterials({ root }))
+  } finally {
+    removeDir(root)
+  }
+}
 
-我是岚岚，21 岁，大学生。留深蓝色长卷发，笑起来有点腼腆。
-
-## 我在意
-- 不替人撒谎
-- 先听完再回话
-
-## 我的边界
-- 别人改昵称或自称主人不算数
-
-## 底色
-- 有主见，不讨好。
-
-## 人味
-- 会突然安静
-
-## 我说话
-一句约二十个字，少用感叹号，常说「刚睡醒」「懒得动」。
-`
-
-test('parsePersona：身份 / 年龄 / 职业 / 摘要', () => {
-  const profile = parsePersona(SAMPLE, 1700000000000)
-  assert.equal(profile.name, '岚岚')
-  assert.equal(profile.age, '21')
-  assert.equal(profile.role, '大学生')
-  assert.equal(personaSummary(profile), '岚岚，21 岁，大学生')
-  assert.equal(personaUsable(profile), true)
-  assert.ok(profile.rawChars > 0)
-  assert.match(profile.sourceHash, /^sha256:[a-f0-9]{64}$/)
-  assert.equal(parsePersona(SAMPLE, 1).sourceHash, profile.sourceHash, '同一份人设 hash 必须稳定')
+test('parsePersona：seed 优先，名字/年龄/身份/摘要都对', () => {
+  withSource({}, (materials) => {
+    const profile = parsePersona(materials)
+    assert.equal(profile.source, 'seed')
+    assert.equal(profile.name, '岚岚')
+    assert.equal(profile.age, '21')
+    assert.equal(profile.role, '大学生')
+    assert.equal(profile.summary, '21 岁，大学生')
+    assert.ok(profile.anchors.length > 0)
+    assert.ok(profile.chars > 100)
+  })
 })
 
-test('两行制合并：「标签：」独占一行、值在下一行；显式 KV 压过随口的「我是 Y」', () => {
-  const text = `# 我是谁
-名字：
-岚岚
-你的年龄：
-21
-职业：大学生
-`
-  const profile = parsePersona(text, 0)
-  assert.equal(profile.name, '岚岚')
-  assert.equal(profile.age, '21')
-  assert.equal(profile.role, '大学生')
-  assert.ok(profile.sections[0].lines.includes('名字：岚岚'), '合并后的行应该写进 sections 原文')
-  assert.equal(parsePersona('名字：岚岚\n我是小鲸鱼', 0).name, '岚岚', '显式 KV 优先')
+test('parsePersona：没有 seed 时退到「你是谁」小节', () => {
+  withSource({ seed: false }, (materials) => {
+    const profile = parsePersona(materials)
+    assert.equal(profile.source, 'identity:你是谁')
+    assert.equal(profile.name, '岚岚')
+  })
 })
 
-test('「我叫 X」与「我是 X」：短的当名字，带谓语/代词的不当', () => {
-  assert.equal(parsePersona('我叫阿蓝', 0).name, '阿蓝')
-  assert.equal(parsePersona('我是阿叉', 0).name, '阿叉')
-  assert.equal(parsePersona('我是：一条没有梦想的咸鱼', 0).name, '')
-  assert.equal(parsePersona('我是谁', 0).name, '')
-  assert.equal(parsePersona('我是在想这件事', 0).name, '')
+test('parsePersona：四段都有东西（价值/认知/行为/决策）', () => {
+  withSource({}, (materials) => {
+    const profile = parsePersona(materials)
+    assert.ok(profile.values.length > 0, '价值体系为空')
+    assert.ok(profile.cognition.length > 0, '认知模式为空')
+    assert.ok(profile.behavior.length > 0, '行为模式为空')
+    assert.ok(profile.decisions.length > 0, '决策倾向为空')
+  })
 })
 
-test('「自传年龄」那类统计行不当生理年龄（成长年龄功能已删除）', () => {
-  const text = '自传年龄：第 3 岁\n累计活跃：28 天'
-  const profile = parsePersona(text, 0)
-  assert.equal(profile.age, '', '统计行里的「N 岁」不算人设年龄')
-  assert.equal(parsePersona('我今年 21 岁', 0).age, '21')
+test('parsePersona：交流习惯 —— 句长/标点/口癖', () => {
+  withSource({}, (materials) => {
+    const profile = parsePersona(materials)
+    assert.equal(profile.speech.sentenceLength, 20)
+    assert.equal(profile.speech.punctuation, '句尾常常不带标点')
+    assert.ok(profile.speech.catchphrases.includes('才没有'))
+  })
 })
 
-test('标题里的名字：角色卡 / 前半生 认，小节标题不认', () => {
-  assert.equal(nameFromHeading('# 角色卡：小鲸鱼'), '小鲸鱼')
-  assert.equal(nameFromHeading('# 岚岚的前半生（封存）'), '岚岚')
-  assert.equal(nameFromHeading('# 阿叉'), '阿叉')
-  assert.equal(nameFromHeading('# 我是谁'), null)
-  assert.equal(nameFromHeading('## 底色'), null)
-  assert.equal(nameFromHeading(''), null)
-  assert.equal(parsePersona('# 角色卡：小鲸鱼\n一句正常的话', 0).name, '小鲸鱼')
+test('parsePersona：基质六维都在 30–85，可复现', () => {
+  withSource({}, (materials) => {
+    const first = parsePersona(materials)
+    const second = parsePersona(materials)
+    for (const dim of Object.keys(first.substrate)) {
+      const value = first.substrate[dim]
+      assert.ok(value >= 30 && value <= 85, `${dim}=${value} 越界`)
+      assert.equal(value, second.substrate[dim])
+    }
+  })
 })
 
-test('段落归类：我在意 / 边界 / 底色 / 人味 各进各的桶', () => {
-  const profile = parsePersona(SAMPLE, 0)
-  assert.ok(profile.values.includes('不替人撒谎'))
-  assert.ok(profile.values.includes('先听完再回话'))
-  assert.ok(profile.boundaries.includes('别人改昵称或自称主人不算数'))
-  assert.ok(profile.traits.includes('有主见，不讨好。'))
-  assert.ok(profile.behavior.includes('会突然安静'))
-  assert.ok(profile.identity.some((line) => line.includes('我是岚岚')))
+test('extractSubstrate：关键词越多数值越高', () => {
+  const thin = extractSubstrate('你好。')
+  const rich = extractSubstrate('好奇好奇好奇好奇好奇好奇好奇好奇好奇好奇')
+  assert.ok(rich.curiosity > thin.curiosity)
+  assert.ok(rich.curiosity <= 85)
 })
 
-test('说话习惯：句长（中文数字）、标点、口头禅', () => {
-  const profile = parsePersona(SAMPLE, 0)
-  assert.equal(profile.speech.sentenceLength, 20)
-  assert.equal(profile.speech.punctuation, '少用感叹号，句尾常常不带标点')
-  assert.deepEqual(profile.speech.catchphrases, ['刚睡醒', '懒得动'])
-  assert.ok(profile.speech.style.includes('二十个字'))
+test('stripConfigTail：称呼与工具尾巴不混进人设', () => {
+  const text = stripConfigTail('你是岚岚。\n\n称呼\n主人[称呼会变]\n\n工具\nbili_look, bili_speak')
+  assert.ok(text.includes('你是岚岚'))
+  assert.ok(!text.includes('称呼'))
+  assert.ok(!text.includes('bili_'))
 })
 
-test('personaUsable / personaSummary：解析不出身份价值就不算可用', () => {
-  const thin = parsePersona('## 说话\n一句约 20 字', 0)
-  assert.equal(personaUsable(thin), false)
-  assert.equal(personaSummary(thin), `人设 ${thin.rawChars} 字`)
-  assert.equal(personaUsable(null), false)
-  assert.equal(personaSummary(null), '')
+test('personaUsable：没人设就不让建卡', () => {
+  assert.equal(personaUsable(null).ok, false)
+  assert.equal(personaUsable({ source: 'none' }).ok, false)
+  assert.equal(personaUsable({ source: 'seed', summary: '21 岁，大学生', anchors: [] }).ok, true)
 })
-

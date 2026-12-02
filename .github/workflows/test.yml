@@ -12,10 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: 语法检查
+      - name: syntax
         run: |
-          for file in index.js client.js $(git ls-files 'lib/*.js'); do
-            node --check "$file"
-          done
-      - name: 单元测试
+          node --check index.js
+          for file in $(git ls-files 'lib/*.js'); do node --check "$file"; done
+      - name: unit tests
         run: node --test

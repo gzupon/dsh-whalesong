@@ -1,5 +1,32 @@
 # 鱼的记忆 · 更新记录
 
+## 0.4.0 — 2026-12-02（极简闭环重写）
+
+按老板需求重写：**只剩「读 dsh-fish → 人设解析 → 三卡 → 封存」**。
+
+### 删掉的
+
+- 两个设置页与整个 `/fish/api`（30 条路由）
+- 契约层（`contract.js` / `token.js`）、多套人设包（`packs.js`）、回收站与旧数据迁移（`migrate.js`）
+- 热点话题（`topics.js`）、L3 逐字档案（`verbatim.js`）、AGENTS.md 最高指令（`agentsmd.js`）
+- 两条审计链（`audit.js`）、成长循环（`policy.js` / `ticket.js`）与 12 小时定时器
+- 旧测试 19 个文件、旧文档 01–10、`scripts/`、`demo/`、`locale/`
+
+### 新写的
+
+- `lib/dshfish.js`：只读材料包（事件 / 身份档 / 人 / 日记 / 作品 / 对话 / 便条）
+- `lib/persona.js`：SURFCORE 式解析（取源优先级 → 切段 → 抽八类字段 → 六维基质）
+- `lib/cards.js`：三卡 payload，形状照需求那张图
+- `lib/engine.js`：build / status / verify / recall / promptText
+- 工具从 11 个减到 **4 个**：`fish_build` / `fish_status` / `fish_verify` / `fish_recall`
+- 测试 37 例（6 个文件 + 夹具）
+
+### 行为
+
+- 建一次卡，封存链封存；再建要 `force`，往链尾追加版本
+- 手改卡片 → 链断 → `promptText()` 返回空，不再注入
+- 源目录只读；不调模型；不联网
+
 ## 0.3.0 — 2026-11-30（从零重写）
 
 按 `docs/01-开发文档.md` 重写实现，不继承旧代码。旧包数据已删除，未做迁移。
