@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { FishMemory, tokenize } from '../lib/engine.js'
+import { sealCard } from '../lib/seal.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 const NOW = Date.parse('2026-12-02T00:00:00.000Z')
@@ -29,6 +30,55 @@ test('build：一次建三张卡，版本都是 v1，封存档落盘', () => {
     assert.equal(result.persona.name, '岚岚')
     assert.equal(fs.existsSync(path.join(env.stateDir, 'cards', 'memory.json')), true)
     assert.equal(fs.existsSync(path.join(env.stateDir, 'state.json')), true)
+    // 建完不能留下 pending 标记
+    assert.equal(fs.existsSync(path.join(env.stateDir, 'pending-build.json')), false)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('recover：上回写到一半，载入时按 pending 补齐 versions / head / state', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const paths = env.engine.paths()
+    const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
+    const chains = {
+      memory: read(paths.versions('memory')),
+      persona: read(paths.versions('persona')),
+      character: read(paths.versions('character')),
+    }
+    const state = read(paths.state)
+
+    // 假装 v2 的 memory 已经封好、意图也落了盘，但只写了 pending 就崩了。
+    const v1 = chains.memory.at(-1)
+    const v2 = sealCard({
+      kind: 'memory',
+      version: 2,
+      createdAt: NOW,
+      prev: v1.id ?? 'memory-v1',
+      prevHash: v1.seal.hash,
+      payload: { section: 'memory', longTerm: [], recovered: true },
+    })
+    const intent = {
+      schema: 'dsh-fish-memory/pending@1',
+      at: new Date(NOW).toISOString(),
+      chains: { ...chains, memory: [...chains.memory, v2] },
+      state: { ...state, builtAt: '2026-12-02T00:00:00.000Z', versions: { memory: 2, persona: 1, character: 1 } },
+    }
+    fs.writeFileSync(paths.pending, JSON.stringify(intent, null, 2), 'utf8')
+
+    // 顺手把 head 弄回 v1，验证恢复会把它修回 v2
+    fs.writeFileSync(paths.head('memory'), JSON.stringify(v1, null, 2), 'utf8')
+
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const status = fresh.status()
+    assert.equal(status.cards.memory.version, 2)
+    assert.deepEqual(status.cards.persona.version, 1)
+    assert.equal(status.verified, true)
+    assert.equal(fs.existsSync(paths.pending), false)
+    assert.equal(JSON.parse(fs.readFileSync(paths.head('memory'), 'utf8')).version, 2)
+    assert.equal(JSON.parse(fs.readFileSync(paths.state, 'utf8')).versions.memory, 2)
   } finally {
     teardown(env)
   }

@@ -22,8 +22,11 @@ window.__ModuleLoader__.load({
     var useState = React.useState
     var useEffect = React.useEffect
 
-    var API_CANDIDATES = ['/fish-memory/api', '/fish-memory/v2/api', '/fish-memory/v3/api']
     var API_REV = 3
+
+    // 与 Host 侧同一张表：第一格是干净前缀，之后每次重载往后挪一格。
+    var API_CANDIDATES = ['/fish-memory/api']
+    for (var apiIndex = 2; apiIndex <= 16; apiIndex += 1) API_CANDIDATES.push('/fish-memory/v' + apiIndex + '/api')
 
     // =====================================================================
     // 0. 取值防御
@@ -297,7 +300,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鱼的记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.4 · 读 dsh-fish → 三卡 → 封存'),
+          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.6 · 读 dsh-fish → 三卡 → 封存'),
         ),
         h(
           'div',
@@ -609,19 +612,51 @@ window.__ModuleLoader__.load({
           : h(Note, { tone: 'err' }, promptEmptyText()),
       )
 
+      // 注意力条：只说「要不要你动」；健康细节折叠到 advanced 里。
+      var attentionTone = 'ok'
+      var attentionText = ''
+      if (!initialized) {
+        attentionTone = 'warn'
+        attentionText = '还没建卡——把 fishDir 指到 dsh-fish 的状态目录，点右上角「建卡」。'
+      } else if (!verified) {
+        attentionTone = 'err'
+        attentionText = '封存链断了——三张卡不再注入，先跑 fish_verify 看哪张卡被改过。'
+      } else if (promptInfo && promptInfo.initialized && !promptText) {
+        attentionTone = 'warn'
+        attentionText = '提示段现在是空的——' + promptEmptyText()
+      } else if (promptText) {
+        attentionText = '运行正常：三卡已封存，下一轮提示段 ' + num(promptInfo.length, 0) + ' 字 / 预算 ' + num(promptInfo.budget, 6000) + '。'
+      } else {
+        attentionText = '三卡已封存；提示段预览还没读回来，点「刷新」。'
+      }
+
+      var attention = h(
+        'div',
+        { className: 'fm-attention ' + attentionTone },
+        h('span', { className: 'fm-attention-dot' }),
+        h('span', { className: 'fm-attention-text' }, attentionText),
+      )
+
+      var advanced = h(
+        'details',
+        { className: 'fm-fold' },
+        h('summary', null, '总览 · 数据源 · 工具与边界'),
+        h('div', { className: 'fm-fold-body' }, overview, sourceCard, toolsCard),
+      )
+
       var content = initialized
-        ? h('div', { className: 'fm-body' }, overview, memoryCardView, personaCardView, characterCardView, sourceCard, toolsCard, promptCard)
+        ? h('div', { className: 'fm-body' }, attention, memoryCardView, personaCardView, characterCardView, promptCard, advanced)
         : h(
             'div',
             { className: 'fm-body' },
+            attention,
             h(
               Card,
               { title: '还没建卡', meta: '一次建三张', wide: true },
               h(Note, null, '把 profile 的 fishDir 指到大肥鱼状态目录，点右上角「建卡」。'),
               h(Note, null, '要重建就点「重建」——会在封存链尾追加新版本，不覆盖旧版。'),
             ),
-            sourceCard,
-            toolsCard,
+            advanced,
           )
 
       return h('div', { className: 'fm-page' }, header, state.notice ? h(Note, { tone: state.notice.indexOf('失败') >= 0 || state.notice.indexOf('没建成') >= 0 ? 'err' : 'ok' }, state.notice) : null, content)
@@ -647,6 +682,15 @@ window.__ModuleLoader__.load({
       '.fm-badge.err{color:var(--dsw-alias-state-error-primary,#b91c1c);border-color:var(--dsw-alias-state-error-primary,#b91c1c)}',
       '.fm-badge.idle{color:var(--dsw-alias-label-secondary,#6b7280);border-color:var(--dsw-alias-border-l1,#d8dbe0)}',
       '.fm-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}',
+      '.fm-attention{grid-column:1/-1;display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);background:var(--dsw-alias-bg-layer-2,#f6f7f8);font-size:12.5px}',
+      '.fm-attention-dot{width:8px;height:8px;border-radius:99px;background:currentColor;flex:none}',
+      '.fm-attention.ok{color:var(--dsw-alias-state-success-primary,#15803d);border-color:var(--dsw-alias-state-success-primary,#15803d)}',
+      '.fm-attention.warn{color:var(--dsw-alias-state-warn-primary,#b45309);border-color:var(--dsw-alias-state-warn-primary,#b45309)}',
+      '.fm-attention.err{color:var(--dsw-alias-state-error-primary,#b91c1c);border-color:var(--dsw-alias-state-error-primary,#b91c1c)}',
+      '.fm-attention-text{color:var(--dsw-alias-label-primary,#1f2328)}',
+      '.fm-fold{grid-column:1/-1;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:12px;background:var(--dsw-alias-bg-layer-1,#fff);padding:0 4px}',
+      '.fm-fold>summary{cursor:pointer;padding:11px 12px;font-size:13px;color:var(--dsw-alias-label-secondary,#6b7280);user-select:none}',
+      '.fm-fold-body{padding:0 8px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}',
       '.fm-card{background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:12px;padding:14px 16px;min-width:0}',
       '.fm-card.fm-wide{grid-column:1/-1}',
       '.fm-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}',

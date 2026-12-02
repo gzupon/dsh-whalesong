@@ -29,6 +29,9 @@ test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes("'/prompt'"))
   assert.ok(source.includes("'/build'"))
   assert.ok(source.includes('提示段预览'))
+  assert.ok(source.includes('fm-attention'))
+  assert.ok(source.includes("'details'"))
+  assert.ok(source.includes('运行正常'))
   assert.equal(source.includes('document.body'), false)
 })
 

@@ -6,8 +6,8 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=6'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=6'
+import { FishMemory } from './lib/engine.js?rev=8'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=8'
 
 export const name = 'dsh-fish-memory'
 export const inject = ['tools', 'systemPrompt']
