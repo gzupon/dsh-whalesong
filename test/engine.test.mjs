@@ -151,6 +151,29 @@ test('verify：手改卡片 → 校验失败', () => {
   }
 })
 
+test('verify：head 被改报 head-mismatch；head 删掉不算（能按链重建）', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const head = path.join(env.stateDir, 'cards', 'memory.json')
+    const rows = JSON.parse(fs.readFileSync(head, 'utf8'))
+    rows.payload.longTerm.push({ id: 'fake', text: '视图文件手改' })
+    fs.writeFileSync(head, JSON.stringify(rows), 'utf8')
+    env.engine.reload()
+    const bad = env.engine.verify()
+    assert.equal(bad.ok, false)
+    assert.equal(bad.chains.memory.reason, 'head-mismatch')
+    assert.equal(env.engine.promptText(), '')
+
+    fs.rmSync(head)
+    env.engine.reload()
+    assert.equal(env.engine.verify().ok, true)
+    assert.ok(env.engine.promptText().length > 0)
+  } finally {
+    teardown(env)
+  }
+})
+
 test('promptText：注入三卡要点与最近事件，没建卡时为空', () => {
   const env = setup()
   try {

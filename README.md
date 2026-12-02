@@ -45,6 +45,7 @@ plugin_manager install_bundle  →  <插件目录>
 - **L3 ARCHIVE**：dsh-fish 原始文件与 `*.versions.json`，**永不注入**，要原文用 `fish_recall`。
 
 索引是派生文件：丢了、旧了，会按当前三卡重算，不影响封存校验。
+`cards/*.json` 是视图文件：手改会被 `fish_verify` 报 `head-mismatch` 并停止注入；删掉能按 `*.versions.json` 重建。
 
 ## 工具
 

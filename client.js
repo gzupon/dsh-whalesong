@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
 
     // 与 Host 侧同一张表：第一格是干净前缀，之后每次重载往后挪一格。
     var API_CANDIDATES = ['/fish-memory/api']
-    for (var apiIndex = 2; apiIndex <= 16; apiIndex += 1) API_CANDIDATES.push('/fish-memory/v' + apiIndex + '/api')
+    for (var apiIndex = 2; apiIndex <= 64; apiIndex += 1) API_CANDIDATES.push('/fish-memory/v' + apiIndex + '/api')
 
     // =====================================================================
     // 0. 取值防御
@@ -300,7 +300,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鱼的记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.2.0 · 读 dsh-fish → 三卡 → 封存'),
+          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.2.1 · 读 dsh-fish → 三卡 → 封存'),
         ),
         h(
           'div',
@@ -620,7 +620,7 @@ window.__ModuleLoader__.load({
         attentionText = '还没建卡——把 fishDir 指到 dsh-fish 的状态目录，点右上角「建卡」。'
       } else if (!verified) {
         attentionTone = 'err'
-        attentionText = '封存链断了——三张卡不再注入，先跑 fish_verify 看哪张卡被改过。'
+        attentionText = '校验失败——三张卡不再注入，先跑 fish_verify 看哪张卡或哪个文件被改过。'
       } else if (promptInfo && promptInfo.initialized && !promptText) {
         attentionTone = 'warn'
         attentionText = '提示段现在是空的——' + promptEmptyText()
