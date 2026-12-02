@@ -46,6 +46,23 @@ plugin_manager install_bundle  →  <插件目录>
 | `fish_verify` | 读 | 复算三条卡片链 |
 | `fish_recall` | 读 | 长期记忆与事件的字面检索 |
 
+## 页面
+
+设置 → **鱼的记忆**（order 49）：一页看完三卡状态（版本 / hash / 封条 / 校验）、
+记忆卡四段、人格卡四段、性格卡四段、数据源清单、工具与边界。
+
+操作只有两个：**刷新**、**建卡 / 重建**（重建会二次确认，往封存链尾追加新版本）。
+
+数据来自同源接口：
+
+```
+GET  /fish-memory/api/status
+GET  /fish-memory/api/cards
+POST /fish-memory/api/build   { "force": false }
+```
+
+改了 `client.js` 要刷新一次页面才会载入新 bundle。
+
 ## 读哪些文件
 
 | 文件 | 用在哪 |

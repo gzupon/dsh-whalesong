@@ -7,6 +7,7 @@
 import path from 'node:path'
 
 import { FishMemory } from './lib/engine.js'
+import { API_PREFIX, createApiHandler } from './lib/api.js'
 
 export const name = 'dsh-fish-memory'
 export const inject = ['tools', 'systemPrompt']
@@ -14,6 +15,7 @@ export const inject = ['tools', 'systemPrompt']
 export function apply(ctx, config = {}) {
   const stateDir = String(config.stateDir ?? '').trim() || defaultStateDir()
   const engines = new Map()
+  const disposers = []
 
   function engineFor() {
     const key = `${stateDir}::${String(config.fishDir ?? '')}`
@@ -93,7 +95,31 @@ export function apply(ctx, config = {}) {
     execute: (args) => engineFor().recall({ query: String(args?.query ?? ''), limit: Number(args?.limit ?? 6) }),
   })
 
+  // ---------------------------------------------------------------- 页面接口
+
+  ctx.inject?.(['webServer'], (webCtx) => {
+    const server = webCtx?.webServer ?? webCtx
+    if (!server?.register) return
+    try {
+      const dispose = server.register({
+        kind: 'prefix',
+        path: API_PREFIX,
+        handler: createApiHandler({ engineFor }),
+      })
+      if (typeof dispose === 'function') disposers.push(dispose)
+    } catch {
+      /* 页面接口注册失败不影响工具与提示段 */
+    }
+  })
+
   return () => {
+    for (const dispose of disposers.splice(0)) {
+      try {
+        dispose()
+      } catch {
+        /* 忽略 */
+      }
+    }
     engines.clear()
   }
 }

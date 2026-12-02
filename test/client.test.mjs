@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const source = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8')
+
+test('client.js：是一个合法的浏览器 bundle（语法可解析）', () => {
+  assert.doesNotThrow(() => new Function(source))
+})
+
+test('client.js：注册模块 id 与页面槽位', () => {
+  assert.ok(source.includes('__ModuleLoader__.load('))
+  assert.ok(source.includes("id: 'dsh-fish-memory'"))
+  assert.ok(source.includes("ctx.slots.inject('settings.section'"))
+  assert.ok(source.includes("id: 'fish-memory'"))
+  assert.ok(source.includes('order: 49'))
+  assert.ok(source.includes("module.exports = {"))
+  assert.ok(source.includes("inject: ['slots']"))
+})
+
+test('client.js：只走自家接口，不碰 document.body', () => {
+  assert.ok(source.includes("var API = '/fish-memory/api'"))
+  assert.ok(source.includes("API + '/status'"))
+  assert.ok(source.includes("API + '/build'"))
+  assert.equal(source.includes('document.body'), false)
+})
+
+test('package.json：声明了 client 入口与 dsh.client', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  assert.equal(pkg.exports['./client'], './client.js')
+  assert.equal(pkg.dsh.client.platform, 'web')
+  assert.ok(pkg.files.includes('client.js'))
+})
