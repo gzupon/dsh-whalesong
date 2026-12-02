@@ -155,8 +155,14 @@ test('装配：提示段、会话钩子、HTTP 前缀路由都注册了', { skip
   assert.equal(sections.length, 1)
   assert.equal(sections[0].name, 'fish-memory')
   assert.equal(sections[0].order, 20)
-  assert.equal(typeof sections[0].get, 'function')
-  assert.equal(sections[0].get(), '', '没有当前包时提示段应为空')
+  // 宿主 systemPrompt.section() 只读 `text`（DSH >=0.2.2-rc.5）。写成 `get` 会让
+  // text 变成 undefined，宿主渲染提示词时 text.indexOf("{{") 直接抛 TypeError，
+  // 整轮对话起不来（2026-11-30 线上事故）。这里把契约钉死。
+  assert.equal(sections[0].get, undefined, '宿主不认 get，字段名必须是 text')
+  assert.equal(typeof sections[0].text, 'function', '提示段必须挂在 text 上')
+  const emptyText = sections[0].text()
+  assert.equal(typeof emptyText, 'string', '提示段必须返回字符串，undefined 会让宿主渲染崩溃')
+  assert.equal(emptyText, '', '没有当前包时提示段应为空')
 
   assert.ok(listeners.some((listener) => listener.event === 'session/event'))
   assert.equal(routes.length, 1)

@@ -60,7 +60,11 @@ export function apply(ctx, config = {}) {
   ctx.systemPrompt?.section?.({
     name: 'fish-memory',
     order: 20,
-    get: () => {
+    // 宿主（DSH >=0.2.2-rc.5）的 section() 只读 `text`：传 `get` 会让 text 变成
+    // undefined，渲染提示词时 `text.indexOf("{{")` 直接抛 TypeError，整轮起不来。
+    // 提示内容是记忆/人设正文，出现 `{{...}}` 也不能当模板解析，故关掉插值。
+    interpolate: false,
+    text: () => {
       const engine = activeEngine()
       return engine ? engine.promptText() : ''
     },
