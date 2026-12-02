@@ -16,6 +16,8 @@
         maxEvents: 500
         # 提示段字数预算；不够时先砍事件、再砍事实
         injectMaxChars: 6000
+        # L0 索引最多注入几条线索（4–24）
+        injectIndexItems: 8
         # 遗忘曲线：每 N 天降一档
         decayIntervalDays: 7
         # 多少天后可归档（只改标记，不删原文）

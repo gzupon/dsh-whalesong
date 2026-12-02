@@ -160,9 +160,18 @@ test('promptText：注入三卡要点与最近事件，没建卡时为空', () =
     assert.ok(text.includes('【DSH-FISH-MEMORY · 封存核心】'))
     assert.ok(text.includes('我是：21 岁，大学生'))
     assert.ok(text.includes('我的性子：'))
-    assert.ok(text.includes('L1 · 事实'))
-    assert.ok(text.includes('近期（dsh-fish'))
+    assert.ok(text.includes('L1 · 钉住的事实'))
+    assert.ok(text.includes('L0 · 索引'))
+    assert.ok(text.includes('L2 · 近期（dsh-fish'))
+    assert.ok(text.includes('L3 档案'))
     assert.ok(text.length < 4000)
+    // 索引是派生文件，build 后应落盘；status 回显四层
+    assert.equal(fs.existsSync(path.join(env.stateDir, 'index.json')), true)
+    const status = env.engine.status()
+    assert.equal(status.layers.L0.name, 'INDEX')
+    assert.ok(status.layers.L0.items > 0)
+    assert.equal(status.layers.L2.name, 'EVENTS')
+    assert.equal(status.layers.L3.name, 'ARCHIVE')
   } finally {
     teardown(env)
   }

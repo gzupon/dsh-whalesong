@@ -300,7 +300,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鱼的记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.6 · 读 dsh-fish → 三卡 → 封存'),
+          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.2.0 · 读 dsh-fish → 三卡 → 封存'),
         ),
         h(
           'div',
@@ -637,6 +637,29 @@ window.__ModuleLoader__.load({
         h('span', { className: 'fm-attention-text' }, attentionText),
       )
 
+      var layers = obj(status.layers)
+      var layerLine = function (label, value) {
+        return h('div', { className: 'fm-layer' }, h('span', { className: 'fm-layer-name' }, label), h('span', { className: 'fm-layer-value' }, value))
+      }
+      var layerCard =
+        status.initialized && layers.L0
+          ? h(
+              Card,
+              { title: '分层 · L0–L3', meta: '注入只用 L0/L1/L2；L3 不进提示段', wide: true },
+              h(
+                'div',
+                { className: 'fm-layers' },
+                layerLine('L0 · INDEX', num(layers.L0.items, 0) + ' 条 · 每条 ≤' + num(layers.L0.previewChars, 60) + ' 字'),
+                layerLine(
+                  'L1 · FACTS',
+                  '长期记忆 ' + num(layers.L1.longTerm, 0) + ' · 价值 ' + num(layers.L1.values, 0) + ' · 特质 ' + num(layers.L1.traits, 0),
+                ),
+                layerLine('L2 · EVENTS', '窗口 ' + num(layers.L2.window, 0) + ' / 上限 ' + num(layers.L2.cap, 0)),
+                layerLine('L3 · ARCHIVE', '原始事件 ' + num(layers.L3.rawEvents, 0) + ' · 版本 ' + num(layers.L3.versions, 0)),
+              ),
+            )
+          : null
+
       var advanced = h(
         'details',
         { className: 'fm-fold' },
@@ -645,7 +668,7 @@ window.__ModuleLoader__.load({
       )
 
       var content = initialized
-        ? h('div', { className: 'fm-body' }, attention, memoryCardView, personaCardView, characterCardView, promptCard, advanced)
+        ? h('div', { className: 'fm-body' }, attention, layerCard, memoryCardView, personaCardView, characterCardView, promptCard, advanced)
         : h(
             'div',
             { className: 'fm-body' },
@@ -688,6 +711,10 @@ window.__ModuleLoader__.load({
       '.fm-attention.warn{color:var(--dsw-alias-state-warn-primary,#b45309);border-color:var(--dsw-alias-state-warn-primary,#b45309)}',
       '.fm-attention.err{color:var(--dsw-alias-state-error-primary,#b91c1c);border-color:var(--dsw-alias-state-error-primary,#b91c1c)}',
       '.fm-attention-text{color:var(--dsw-alias-label-primary,#1f2328)}',
+      '.fm-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:4px 2px}',
+      '.fm-layer{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f6f7f8)}',
+      '.fm-layer-name{font-size:11px;letter-spacing:.06em;color:var(--dsw-alias-label-secondary,#6b7280)}',
+      '.fm-layer-value{font-size:12.5px;color:var(--dsw-alias-label-primary,#1f2328)}',
       '.fm-fold{grid-column:1/-1;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:12px;background:var(--dsw-alias-bg-layer-1,#fff);padding:0 4px}',
       '.fm-fold>summary{cursor:pointer;padding:11px 12px;font-size:13px;color:var(--dsw-alias-label-secondary,#6b7280);user-select:none}',
       '.fm-fold-body{padding:0 8px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}',

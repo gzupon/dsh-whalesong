@@ -6,8 +6,8 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=8'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=8'
+import { FishMemory } from './lib/engine.js?rev=10'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=10'
 
 export const name = 'dsh-fish-memory'
 export const inject = ['tools', 'systemPrompt']
@@ -77,7 +77,7 @@ export function apply(ctx, config = {}) {
   tool({
     name: 'fish_status',
     description:
-      'Read DSH-FISH-MEMORY state: whether the three cards exist, card versions and sha256 seals, integrity, the four sections of each card, substrate values, source file inventory.',
+      'Read DSH-FISH-MEMORY state: whether the three cards exist, card versions and sha256 seals, integrity, the four sections of each card, substrate values, source file inventory, and L0–L3 layer counts (index / facts / events / archive).',
     parameters: { type: 'object', properties: {}, required: [] },
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
     execute: () => engineFor().status(),
@@ -86,7 +86,7 @@ export function apply(ctx, config = {}) {
   tool({
     name: 'fish_build',
     description:
-      'Build the three cards from dsh-fish data: memory (long-term memory / decay / events / substrate), persona (identity / values / cognition / behavior), character (traits / emotions / speech / decisions). Seals them into a version chain. Refuses when already built unless force=true (then appends a new version).',
+      'Build the three cards from dsh-fish data: memory (long-term memory / decay / events / substrate), persona (identity / values / cognition / behavior), character (traits / emotions / speech / decisions). Seals them into a version chain and derives the L0 index (id + preview pointers) for prompt assembly. Refuses when already built unless force=true (then appends a new version).',
     parameters: {
       type: 'object',
       properties: {

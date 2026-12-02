@@ -37,6 +37,15 @@ plugin_manager install_bundle  →  <插件目录>
 
 之后每轮对话，三卡摘要会自动进提示段；要重建就 `fish_build({force:true})`。
 
+## 记忆分层
+
+- **L0 INDEX**：`index.json`，每条只有 `id + ≤60 字 + 标签 + 权重 + 来源`，注入只带 8 条线索。
+- **L1 FACTS**：三张卡里的身份/价值/性格/长期记忆，封存，全文。
+- **L2 EVENTS**：最近事件窗口，封存，注入 12 条。
+- **L3 ARCHIVE**：dsh-fish 原始文件与 `*.versions.json`，**永不注入**，要原文用 `fish_recall`。
+
+索引是派生文件：丢了、旧了，会按当前三卡重算，不影响封存校验。
+
 ## 工具
 
 | 工具 | 权限 | 说明 |
