@@ -19,7 +19,7 @@ function makeRes() {
   }
 }
 
-function makeReq({ method = 'GET', url = '/fish-memory/api/status', headers = {}, body = '' } = {}) {
+function makeReq({ method = 'GET', url = '/fish-memory/v2/api/status', headers = {}, body = '' } = {}) {
   const req = new EventEmitter()
   req.method = method
   req.url = url
@@ -36,6 +36,7 @@ function setup() {
   const engine = {
     status: () => ({ ok: true, schema: 'test', initialized: true }),
     readCards: () => ({ memory: { version: 1 }, persona: null, character: null }),
+    promptInfo: () => ({ ok: true, initialized: true, verified: true, budget: 6000, length: 12, lines: 2, text: '第一行\n第二行' }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -51,7 +52,7 @@ async function run(handler, options) {
   return { res, body: JSON.parse(res.body) }
 }
 
-test('GET /fish-memory/api/status：200 + no-store', async () => {
+test('GET /fish-memory/v2/api/status：200 + no-store', async () => {
   const { handler } = setup()
   const { res, body } = await run(handler)
   assert.equal(res.status, 200)
@@ -60,25 +61,41 @@ test('GET /fish-memory/api/status：200 + no-store', async () => {
   assert.equal(body.initialized, true)
 })
 
-test('GET /fish-memory/api/cards：返回三卡', async () => {
+test('GET /fish-memory/v2/api/cards：返回三卡', async () => {
   const { handler } = setup()
-  const { res, body } = await run(handler, { url: '/fish-memory/api/cards' })
+  const { res, body } = await run(handler, { url: '/fish-memory/v2/api/cards' })
   assert.equal(res.status, 200)
   assert.equal(body.cards.memory.version, 1)
 })
 
+test('GET /fish-memory/v2/api/prompt：原样吐注入文本', async () => {
+  const { handler } = setup()
+  const { res, body } = await run(handler, { url: '/fish-memory/v2/api/prompt' })
+  assert.equal(res.status, 200)
+  assert.equal(body.ok, true)
+  assert.equal(body.budget, 6000)
+  assert.equal(body.length, 12)
+  assert.equal(body.text, '第一行\n第二行')
+})
+
+test('GET /fish-memory/v2/api/prompt：引擎没这能力时 501', async () => {
+  const handler = createApiHandler({ engineFor: () => ({ status: () => ({ ok: true }), readCards: () => ({}) }) })
+  const { res } = await run(handler, { url: '/fish-memory/v2/api/prompt' })
+  assert.equal(res.status, 501)
+})
+
 test('未知路径 404；写路径用 GET 访问 405', async () => {
   const { handler } = setup()
-  assert.equal((await run(handler, { url: '/fish-memory/api/nope' })).res.status, 404)
-  assert.equal((await run(handler, { url: '/fish-memory/api/build' })).res.status, 405)
+  assert.equal((await run(handler, { url: '/fish-memory/v2/api/nope' })).res.status, 404)
+  assert.equal((await run(handler, { url: '/fish-memory/v2/api/build' })).res.status, 405)
   assert.equal((await run(handler, { url: '/other/api/status' })).res.status, 404)
 })
 
-test('POST /fish-memory/api/build：同源、force 透传', async () => {
+test('POST /fish-memory/v2/api/build：同源、force 透传', async () => {
   const { handler, calls } = setup()
   const { res, body } = await run(handler, {
     method: 'POST',
-    url: '/fish-memory/api/build',
+    url: '/fish-memory/v2/api/build',
     headers: { host: '127.0.0.1:61071', origin: 'http://127.0.0.1:61071', 'content-type': 'application/json' },
     body: JSON.stringify({ force: true }),
   })
@@ -87,11 +104,11 @@ test('POST /fish-memory/api/build：同源、force 透传', async () => {
   assert.deepEqual(calls, [true])
 })
 
-test('POST /fish-memory/api/build：跨源 403、坏 JSON 400、太大 413', async () => {
+test('POST /fish-memory/v2/api/build：跨源 403、坏 JSON 400、太大 413', async () => {
   const { handler } = setup()
   const cross = await run(handler, {
     method: 'POST',
-    url: '/fish-memory/api/build',
+    url: '/fish-memory/v2/api/build',
     headers: { host: '127.0.0.1:1', origin: 'http://evil.example' },
     body: '{}',
   })
@@ -99,7 +116,7 @@ test('POST /fish-memory/api/build：跨源 403、坏 JSON 400、太大 413', asy
 
   const badJson = await run(handler, {
     method: 'POST',
-    url: '/fish-memory/api/build',
+    url: '/fish-memory/v2/api/build',
     headers: { host: 'h', origin: 'http://h' },
     body: '{oops',
   })
@@ -108,7 +125,7 @@ test('POST /fish-memory/api/build：跨源 403、坏 JSON 400、太大 413', asy
 
   const huge = await run(handler, {
     method: 'POST',
-    url: '/fish-memory/api/build',
+    url: '/fish-memory/v2/api/build',
     headers: { host: 'h', origin: 'http://h' },
     body: 'x'.repeat(70 * 1024),
   })
@@ -121,7 +138,7 @@ test('构建失败回 409，页面能读到 reason', async () => {
   })
   const { res, body } = await run(handler, {
     method: 'POST',
-    url: '/fish-memory/api/build',
+    url: '/fish-memory/v2/api/build',
     headers: { host: 'h', origin: 'http://h' },
     body: '{}',
   })

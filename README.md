@@ -52,16 +52,21 @@ plugin_manager install_bundle  →  <插件目录>
 记忆卡四段、人格卡四段、性格卡四段、数据源清单、工具与边界。
 
 操作只有两个：**刷新**、**建卡 / 重建**（重建会二次确认，往封存链尾追加新版本）。
+页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
+带复制按钮——卡片到底怎么影响说话，看这一段最直接。
 
 数据来自同源接口：
 
 ```
-GET  /fish-memory/api/status
-GET  /fish-memory/api/cards
-POST /fish-memory/api/build   { "force": false }
+GET  /fish-memory/v2/api/status
+GET  /fish-memory/v2/api/cards
+GET  /fish-memory/v2/api/prompt
+POST /fish-memory/v2/api/build   { "force": false }
 ```
 
 改了 `client.js` 要刷新一次页面才会载入新 bundle。
+改了 Host 侧（`index.js` / `lib/*`）要把 `host.js` 里的 `?rev=N` 加一，再关开插件——
+宿主热载只重跑入口外壳，ESM 缓存按 URL 记账，不升版本会拿到旧模块。
 
 ## 读哪些文件
 

@@ -133,6 +133,28 @@ test('recall：字面命中长期记忆与事件，跨不过别的词', () => {
   }
 })
 
+test('promptInfo：就是 promptText 的原文，带预算与空的原因', () => {
+  const env = setup()
+  try {
+    const empty = env.engine.promptInfo()
+    assert.equal(empty.text, '')
+    assert.equal(empty.initialized, false)
+    assert.equal(empty.emptyReason, 'not-built')
+    assert.equal(empty.budget, 6000)
+
+    env.engine.build()
+    const info = env.engine.promptInfo()
+    assert.equal(info.text, env.engine.promptText())
+    assert.equal(info.length, info.text.length)
+    assert.ok(info.length > 0)
+    assert.equal(info.verified, true)
+    assert.equal(info.emptyReason, null)
+    assert.ok(info.lines > 1)
+  } finally {
+    teardown(env)
+  }
+})
+
 test('tokenize：中文二字切 + ASCII 整词', () => {
   assert.deepEqual(tokenize('啊'), [])
   assert.deepEqual(tokenize('岚岚').sort(), ['岚岚'])

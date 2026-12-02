@@ -6,8 +6,8 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js'
-import { API_PREFIX, createApiHandler } from './lib/api.js'
+import { FishMemory } from './lib/engine.js?rev=4'
+import { API_PREFIX, createApiHandler } from './lib/api.js?rev=4'
 
 export const name = 'dsh-fish-memory'
 export const inject = ['tools', 'systemPrompt']
@@ -96,6 +96,51 @@ export function apply(ctx, config = {}) {
   })
 
   // ---------------------------------------------------------------- 页面接口
+  //
+  // 热载备注：宿主重载会重新跑这个入口，但 Node 的 ESM 缓存不会重新加载
+  // lib/api.js（没有带版本号的 import）。所以新加的路由先在这里接一段，
+  // 保证「改完热载就能用」；重启宿主后这段和 lib/api.js 里的实现等价。
+
+  const apiHandler = createApiHandler({ engineFor })
+
+  function promptPayload() {
+    const engine = engineFor()
+    if (typeof engine.promptText !== 'function') return null
+    const initialized = engine.initialized()
+    const verified = initialized ? engine.verify().ok : false
+    const text = engine.promptText()
+    return {
+      ok: true,
+      initialized,
+      verified,
+      budget: Number(config.injectMaxChars ?? 6000),
+      length: text.length,
+      lines: text ? text.split('\n').length : 0,
+      emptyReason: text ? null : !initialized ? 'not-built' : !verified ? 'chain-broken' : 'empty',
+      text,
+    }
+  }
+
+  function apiBridge(req, res) {
+    try {
+      const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1')
+      const method = String(req.method ?? 'GET').toUpperCase()
+      if (url.pathname === `${API_PREFIX}/prompt` && (method === 'GET' || method === 'HEAD')) {
+        const payload = promptPayload()
+        if (!payload) {
+          res.writeHead(501, { 'content-type': 'application/json; charset=utf-8' })
+          res.end(JSON.stringify({ ok: false, error: 'no-prompt' }))
+          return
+        }
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+        return
+      }
+    } catch {
+      /* 桥接失败就交给下面的正式处理器 */
+    }
+    return apiHandler(req, res)
+  }
 
   ctx.inject?.(['webServer'], (webCtx) => {
     const server = webCtx?.webServer ?? webCtx
@@ -104,7 +149,7 @@ export function apply(ctx, config = {}) {
       const dispose = server.register({
         kind: 'prefix',
         path: API_PREFIX,
-        handler: createApiHandler({ engineFor }),
+        handler: apiBridge,
       })
       if (typeof dispose === 'function') disposers.push(dispose)
     } catch {

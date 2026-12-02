@@ -3,6 +3,21 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.1.2 — 2026-12-02
+
+页面底部加「提示段预览」：原样显示**下一轮**会注入 `systemPrompt` 的文本。
+
+- 新增 `GET /fish-memory/v2/api/prompt` → `engine.promptInfo()`：
+  `text / budget / length / lines / verified / emptyReason`。
+- 页面底部卡片显示原文（等宽、可滚动）、字数 / 预算 / 行数、复制按钮；
+  空的时候分开说：`not-built`（没建卡）、`chain-broken`（链断）、`empty`。
+- 文案写死一句：**本轮已经发出去的回溯不了，重建后才变**。
+- 新增 `host.js` 入口外壳（`export * from './index.js?rev=N'`）：宿主热载不换 ESM 模块，
+  改 Host 代码要升 rev；`index.js` 也用 `?rev=N` 导入 engine / api。
+- 接口前缀换成 `/fish-memory/v2/api`：老实例没释放，`/fish-memory/api` 也被占，撞名会抛。
+- 测试 47 → **50 例**（`api.test.mjs` +2、`engine.test.mjs` +1）。
+- 真机：`/fish-memory/v2/api/prompt` → 200，1494 字 / 27 行 / 预算 6000。
+
 ## 0.1.1 — 2026-12-02
 
 把 0.1.0 已经有的东西显示出来：**设置 → 鱼的记忆** 一页。
@@ -10,10 +25,10 @@
 - 新增 `client.js`（浏览器半侧，手写 `__ModuleLoader__` bundle）：一页看完
   三卡状态（版本 / hash / 封条 / 校验）、记忆卡四段、人格卡四段、性格卡四段、
   数据源清单、工具与边界。
-- 新增 `lib/api.js` + `GET/POST /fish-memory/api/*` 三条接口：
+- 新增 `lib/api.js` + `GET/POST /fish-memory/v2/api/*` 三条接口：
   `GET /status`、`GET /cards`、`POST /build`（同源校验，build 对已建卡返回 409）。
 - 页面两个操作：刷新、建卡 / 重建（force，二次确认）。
-- 注意：前缀用 `/fish-memory/api`，不用 `/fish/api`——旧版插件在宿主里留了一条
+- 注意：前缀用 `/fish-memory/v2/api`，不用 `/fish/api`——旧版插件在宿主里留了一条
   没释放的同名前缀路由，重名注册会被宿主拒掉（duplicate (kind,path) throws）。
 - 测试 37 → **47 例**（新增 `api.test.mjs` 6 例、`client.test.mjs` 4 例）。
 

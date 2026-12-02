@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     var useState = React.useState
     var useEffect = React.useEffect
 
-    var API = '/fish-memory/api'
+    var API = '/fish-memory/v2/api'
 
     // =====================================================================
     // 0. 取值防御
@@ -199,7 +199,7 @@ window.__ModuleLoader__.load({
     // =====================================================================
 
     function Page() {
-      var initial = { loading: true, error: '', status: null, cards: null, notice: '', busy: false }
+      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, notice: '', busy: false }
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
@@ -215,14 +215,23 @@ window.__ModuleLoader__.load({
 
       function load() {
         patch({ loading: true, error: '' })
-        Promise.all([fetchJson(API + '/status'), fetchJson(API + '/cards').catch(function () { return { cards: null } })])
+        Promise.all([
+          fetchJson(API + '/status'),
+          fetchJson(API + '/cards').catch(function () { return { cards: null } }),
+          fetchJson(API + '/prompt').catch(function () { return null }),
+        ])
           .then(function (results) {
             var body = results[0]
             if (!body || body.schema !== 'dsh-fish-memory/status@2') {
-              patch({ loading: false, error: '接口不是 0.1.1 的（可能还挂着旧路由），刷新页面后再试' })
+              patch({ loading: false, error: '接口不是 0.1.2 的（可能还挂着旧路由），刷新页面后再试' })
               return
             }
-            patch({ loading: false, status: body, cards: results[1] && results[1].cards ? results[1].cards : null })
+            patch({
+              loading: false,
+              status: body,
+              cards: results[1] && results[1].cards ? results[1].cards : null,
+              prompt: results[2],
+            })
           })
           .catch(function (error) {
             patch({ loading: false, error: String(error && error.message ? error.message : error) })
@@ -268,7 +277,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鱼的记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.1 · 读 dsh-fish → 三卡 → 封存'),
+          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.2 · 读 dsh-fish → 三卡 → 封存'),
         ),
         h(
           'div',
@@ -532,8 +541,56 @@ window.__ModuleLoader__.load({
         h(Note, null, '对 dsh-fish 只读；手改卡片 → 链断 → 提示段为空；页面不提供编辑卡片的入口。'),
       )
 
+      // 提示段预览（页面底部）
+      var promptInfo = obj(state.prompt)
+      var promptText = str(promptInfo && promptInfo.text)
+
+      function promptEmptyText() {
+        var reason = promptInfo ? str(promptInfo.emptyReason) : ''
+        if (reason === 'not-built') return '还没建卡——先点右上角「建卡」。'
+        if (reason === 'chain-broken') return '封存链断了，提示段已关闭；先 fish_verify 看哪张卡被改过。'
+        return '这一轮没有注入内容（接口没回，或引擎没给）。'
+      }
+
+      function copyPrompt() {
+        try {
+          if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) {
+            patch({ notice: '浏览器不让复制，手动选吧' })
+            return
+          }
+          navigator.clipboard.writeText(promptText).then(
+            function () {
+              patch({ notice: '提示段已复制（' + promptText.length + ' 字）' })
+            },
+            function () {
+              patch({ notice: '复制失败，手动选吧' })
+            },
+          )
+        } catch (error) {
+          patch({ notice: '复制失败，手动选吧' })
+        }
+      }
+
+      var promptCard = h(
+        Card,
+        {
+          title: '提示段预览',
+          meta: promptText ? promptInfo.length + ' 字 / 预算 ' + num(promptInfo.budget, 6000) + ' / ' + num(promptInfo.lines, 0) + ' 行' : '空',
+          wide: true,
+        },
+        h(Note, null, '这是下一轮真正注入 systemPrompt.section 的原文；本轮已经发出去的回溯不了，重建后才变。'),
+        promptText
+          ? h(
+              'div',
+              { className: 'fm-prompt-wrap' },
+              h('pre', { className: 'fm-prompt' }, promptText),
+              h('div', { className: 'fm-prompt-foot' }, h('button', { className: 'fm-btn', type: 'button', onClick: copyPrompt }, '复制提示段')),
+            )
+          : h(Note, { tone: 'err' }, promptEmptyText()),
+      )
+
       var content = initialized
-        ? h('div', { className: 'fm-body' }, overview, memoryCardView, personaCardView, characterCardView, sourceCard, toolsCard)
+        ? h('div', { className: 'fm-body' }, overview, memoryCardView, personaCardView, characterCardView, sourceCard, toolsCard, promptCard)
         : h(
             'div',
             { className: 'fm-body' },
@@ -590,6 +647,9 @@ window.__ModuleLoader__.load({
       '.fm-note{font-size:12.5px;line-height:1.7;color:var(--dsw-alias-label-secondary,#6b7280);margin:6px 0}',
       '.fm-note.err{color:var(--dsw-alias-state-error-primary,#b91c1c)}',
       '.fm-note.ok{color:var(--dsw-alias-state-success-primary,#15803d)}',
+      '.fm-prompt-wrap{display:flex;flex-direction:column;gap:8px}',
+      '.fm-prompt{max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--dsw-alias-bg-layer-2,#f6f7f8);border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:10px;padding:12px 14px;margin:0;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.75}',
+      '.fm-prompt-foot{display:flex;gap:10px;align-items:center}',
       '.fm-empty{font-size:12.5px;color:var(--dsw-alias-label-secondary,#6b7280);padding:4px 0}',
       '.fm-mem,.fm-event{display:flex;gap:8px;align-items:baseline}',
       '.fm-mem-text{min-width:0}',

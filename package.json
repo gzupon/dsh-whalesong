@@ -1,6 +1,6 @@
 {
   "name": "dsh-fish-memory",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "DSH-FISH-MEMORY：读取 dsh-fish（大肥鱼）的数据 → 人设解析 → 记忆卡（长期记忆/遗忘曲线/记忆事件/人格基质）→ 封存 → 人格卡（身份认知/价值体系/认知模式/行为模式）→ 性格卡（性格特征/情绪倾向/交流习惯/决策倾向），一个闭环，四个工具。",
   "keywords": [
@@ -12,14 +12,15 @@
     "sealed",
     "dsh-fish"
   ],
-  "main": "index.js",
+  "main": "host.js",
   "icon": "./icon.svg",
   "exports": {
-    ".": "./index.js",
+    ".": "./host.js",
     "./client": "./client.js",
     "./package.json": "./package.json"
   },
   "files": [
+    "host.js",
     "index.js",
     "client.js",
     "lib",

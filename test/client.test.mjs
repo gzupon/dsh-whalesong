@@ -22,9 +22,11 @@ test('client.js：注册模块 id 与页面槽位', () => {
 })
 
 test('client.js：只走自家接口，不碰 document.body', () => {
-  assert.ok(source.includes("var API = '/fish-memory/api'"))
+  assert.ok(source.includes("var API = '/fish-memory/v2/api'"))
   assert.ok(source.includes("API + '/status'"))
+  assert.ok(source.includes("API + '/prompt'"))
   assert.ok(source.includes("API + '/build'"))
+  assert.ok(source.includes('提示段预览'))
   assert.equal(source.includes('document.body'), false)
 })
 
