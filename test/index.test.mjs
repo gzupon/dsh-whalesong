@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { apply } from '../index.js'
+import { ROUTE_PREFIXES } from '../lib/api.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 function fakeCtx() {
@@ -78,6 +79,40 @@ test('apply：没有 fishDir 时状态与建卡都老实报错', () => {
     assert.equal(built.ok, false)
     assert.equal(built.reason, 'no-source')
   } finally {
+    removeDir(stateDir)
+  }
+})
+
+test('apply：接口前缀被占时自动换下一个', () => {
+  const fishRoot = makeSource()
+  const stateDir = tempDir('fish-state-')
+  const registered = []
+  let injected = null
+  const ctx = {
+    tools: { register: () => {} },
+    systemPrompt: { section: () => {} },
+    inject: (_deps, callback) => {
+      injected = callback
+    },
+    effect: (fn) => fn(),
+  }
+  try {
+    const dispose = apply(ctx, { stateDir, fishDir: fishRoot })
+    assert.equal(typeof injected, 'function')
+    const server = {
+      register: (route) => {
+        if (route.path === ROUTE_PREFIXES[0]) throw new Error('duplicate (kind,path)')
+        registered.push(route)
+        return () => {}
+      },
+    }
+    injected({ webServer: server })
+    assert.equal(registered.length, 1)
+    assert.equal(registered[0].path, ROUTE_PREFIXES[1])
+    assert.equal(typeof registered[0].handler, 'function')
+    assert.equal(typeof dispose, 'function')
+  } finally {
+    removeDir(fishRoot)
     removeDir(stateDir)
   }
 })

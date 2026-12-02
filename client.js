@@ -22,7 +22,8 @@ window.__ModuleLoader__.load({
     var useState = React.useState
     var useEffect = React.useEffect
 
-    var API = '/fish-memory/v2/api'
+    var API_CANDIDATES = ['/fish-memory/api', '/fish-memory/v2/api', '/fish-memory/v3/api']
+    var API_REV = 3
 
     // =====================================================================
     // 0. 取值防御
@@ -213,24 +214,42 @@ window.__ModuleLoader__.load({
         })
       }
 
+      // 按候选前缀找「版本对得上」的那一个：响应里带 api === API_REV 才算数。
+      function findApi() {
+        var index = 0
+        function next() {
+          if (index >= API_CANDIDATES.length) return Promise.resolve(null)
+          var base = API_CANDIDATES[index]
+          index += 1
+          return fetchJson(base + '/status').then(
+            function (body) {
+              if (body && body.api === API_REV && body.schema === 'dsh-fish-memory/status@2') return { base: base, status: body }
+              return next()
+            },
+            function () {
+              return next()
+            },
+          )
+        }
+        return next()
+      }
+
       function load() {
         patch({ loading: true, error: '' })
-        Promise.all([
-          fetchJson(API + '/status'),
-          fetchJson(API + '/cards').catch(function () { return { cards: null } }),
-          fetchJson(API + '/prompt').catch(function () { return null }),
-        ])
-          .then(function (results) {
-            var body = results[0]
-            if (!body || body.schema !== 'dsh-fish-memory/status@2') {
-              patch({ loading: false, error: '接口不是 0.1.2 的（可能还挂着旧路由），刷新页面后再试' })
-              return
-            }
-            patch({
-              loading: false,
-              status: body,
-              cards: results[1] && results[1].cards ? results[1].cards : null,
-              prompt: results[2],
+        findApi()
+          .then(function (found) {
+            if (!found) throw new Error('接口都对不上（宿主可能还挂着旧路由），刷新页面或重载插件后再试')
+            return Promise.all([
+              fetchJson(found.base + '/cards').catch(function () { return { cards: null } }),
+              fetchJson(found.base + '/prompt').catch(function () { return null }),
+            ]).then(function (results) {
+              patch({
+                loading: false,
+                apiBase: found.base,
+                status: found.status,
+                cards: results[0] && results[0].cards ? results[0].cards : null,
+                prompt: results[1],
+              })
             })
           })
           .catch(function (error) {
@@ -242,8 +261,9 @@ window.__ModuleLoader__.load({
         if (force && typeof window !== 'undefined' && typeof window.confirm === 'function') {
           if (!window.confirm('重建会在封存链尾追加新版本，确定？')) return
         }
+        var base = str(state.apiBase, API_CANDIDATES[0])
         patch({ busy: true, notice: '' })
-        fetchJson(API + '/build', {
+        fetchJson(base + '/build', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ force: Boolean(force) }),
@@ -277,7 +297,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鱼的记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.2 · 读 dsh-fish → 三卡 → 封存'),
+          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.1.3 · 读 dsh-fish → 三卡 → 封存'),
         ),
         h(
           'div',

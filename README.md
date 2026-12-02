@@ -55,13 +55,14 @@ plugin_manager install_bundle  →  <插件目录>
 页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
 带复制按钮——卡片到底怎么影响说话，看这一段最直接。
 
-数据来自同源接口：
+数据来自同源接口。前缀是一张候选表（`/fish-memory/api` → `/v2/api` → `/v3/api`）：
+注册侧撞名自动换下一个，页面侧按同一张表探测，响应里 `api` 字段对得上才用。
 
 ```
-GET  /fish-memory/v2/api/status
-GET  /fish-memory/v2/api/cards
-GET  /fish-memory/v2/api/prompt
-POST /fish-memory/v2/api/build   { "force": false }
+GET  <prefix>/status
+GET  <prefix>/cards
+GET  <prefix>/prompt
+POST <prefix>/build   { "force": false }
 ```
 
 改了 `client.js` 要刷新一次页面才会载入新 bundle。

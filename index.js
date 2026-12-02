@@ -1,13 +1,13 @@
 /**
  * DSH-FISH-MEMORY · Host 入口
  *
- * 只做四件事：注册四个工具、挂一个提示段、把配置转成引擎。
- * 没有页面、没有 HTTP、没有定时器、不挂会话事件——建卡靠人喊一声。
+ * 四件事：注册四个工具、挂一个提示段、把配置转成引擎、按候选前缀挂页面接口。
+ * 没有定时器、不挂会话事件——建卡靠人喊一声。
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=4'
-import { API_PREFIX, createApiHandler } from './lib/api.js?rev=4'
+import { FishMemory } from './lib/engine.js?rev=5'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=5'
 
 export const name = 'dsh-fish-memory'
 export const inject = ['tools', 'systemPrompt']
@@ -15,7 +15,6 @@ export const inject = ['tools', 'systemPrompt']
 export function apply(ctx, config = {}) {
   const stateDir = String(config.stateDir ?? '').trim() || defaultStateDir()
   const engines = new Map()
-  const disposers = []
 
   function engineFor() {
     const key = `${stateDir}::${String(config.fishDir ?? '')}`
@@ -97,68 +96,43 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 页面接口
   //
-  // 热载备注：宿主重载会重新跑这个入口，但 Node 的 ESM 缓存不会重新加载
-  // lib/api.js（没有带版本号的 import）。所以新加的路由先在这里接一段，
-  // 保证「改完热载就能用」；重启宿主后这段和 lib/api.js 里的实现等价。
+  // 宿主热载会重新跑入口，但 ESM 缓存按 URL 记账（见 host.js 的 rev）。
+  // 老实例可能还占着旧前缀，register 撞名会抛；所以按 ROUTE_PREFIXES 依次试，
+  // 页面按同一张表 + 响应里的 `api` 版本号认注册到的是哪一个。
 
-  const apiHandler = createApiHandler({ engineFor })
-
-  function promptPayload() {
-    const engine = engineFor()
-    if (typeof engine.promptText !== 'function') return null
-    const initialized = engine.initialized()
-    const verified = initialized ? engine.verify().ok : false
-    const text = engine.promptText()
-    return {
-      ok: true,
-      initialized,
-      verified,
-      budget: Number(config.injectMaxChars ?? 6000),
-      length: text.length,
-      lines: text ? text.split('\n').length : 0,
-      emptyReason: text ? null : !initialized ? 'not-built' : !verified ? 'chain-broken' : 'empty',
-      text,
-    }
-  }
-
-  function apiBridge(req, res) {
-    try {
-      const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1')
-      const method = String(req.method ?? 'GET').toUpperCase()
-      if (url.pathname === `${API_PREFIX}/prompt` && (method === 'GET' || method === 'HEAD')) {
-        const payload = promptPayload()
-        if (!payload) {
-          res.writeHead(501, { 'content-type': 'application/json; charset=utf-8' })
-          res.end(JSON.stringify({ ok: false, error: 'no-prompt' }))
-          return
-        }
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
-        res.end(JSON.stringify(payload))
-        return
-      }
-    } catch {
-      /* 桥接失败就交给下面的正式处理器 */
-    }
-    return apiHandler(req, res)
-  }
+  const released = []
 
   ctx.inject?.(['webServer'], (webCtx) => {
     const server = webCtx?.webServer ?? webCtx
     if (!server?.register) return
-    try {
-      const dispose = server.register({
-        kind: 'prefix',
-        path: API_PREFIX,
-        handler: apiBridge,
-      })
-      if (typeof dispose === 'function') disposers.push(dispose)
-    } catch {
-      /* 页面接口注册失败不影响工具与提示段 */
+    for (const prefix of ROUTE_PREFIXES) {
+      try {
+        const dispose = server.register({
+          kind: 'prefix',
+          path: prefix,
+          handler: createApiHandler({ engineFor, prefix }),
+        })
+        if (typeof dispose !== 'function') return
+        if (typeof ctx.effect === 'function') {
+          ctx.effect(() => () => {
+            try {
+              dispose()
+            } catch {
+              /* 卸载时已经没了 */
+            }
+          })
+        } else {
+          released.push(dispose)
+        }
+        return
+      } catch {
+        /* 这个前缀被老实例占着，试下一个 */
+      }
     }
   })
 
   return () => {
-    for (const dispose of disposers.splice(0)) {
+    for (const dispose of released.splice(0)) {
       try {
         dispose()
       } catch {
