@@ -6,8 +6,8 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=5'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=5'
+import { FishMemory } from './lib/engine.js?rev=6'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=6'
 
 export const name = 'dsh-fish-memory'
 export const inject = ['tools', 'systemPrompt']
@@ -44,7 +44,34 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const tool = (definition) => ctx.tools.register(definition)
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify'])
+
+  // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
+  function holdEffect(disposer) {
+    if (typeof ctx.effect !== 'function') return
+    try {
+      ctx.effect(() => disposer)
+    } catch {
+      /* 拿不到 effect 就算了，至少这一次是干净的 */
+    }
+  }
+
+  // tools.register 返回「精确的反注册函数」。以前没接住，重载一次就多一套僵尸工具；
+  // 现在每个都交回给 fiber，卸载时一起消失。
+  const tool = (definition) => {
+    const dispose = ctx.tools.register(definition)
+    if (typeof dispose === 'function') {
+      holdEffect(() => {
+        try {
+          dispose()
+        } catch {
+          /* fiber 已经清过 */
+        }
+      })
+    }
+    return dispose
+  }
+
   const json = (value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }]
 
   tool({
@@ -93,6 +120,41 @@ export function apply(ctx, config = {}) {
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
     execute: (args) => engineFor().recall({ query: String(args?.query ?? ''), limit: Number(args?.limit ?? 6) }),
   })
+
+  // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /
+  // read_fish / revise / verbatim）：注册时没接销毁器，进程里清不掉。用 restrict
+  // 把它们从可见工具集里挡掉；每个名字单独挡，某个不认识时不会连累其它。
+  function pruneStaleFishTools() {
+    const api = ctx.tools
+    if (!api || typeof api.definitions !== 'function' || typeof api.restrict !== 'function') return
+    let names = []
+    try {
+      names = api
+        .definitions()
+        .map((row) => String(row?.name ?? ''))
+        .filter((name) => name.startsWith('fish_') && !CURRENT_TOOLS.includes(name))
+    } catch {
+      return
+    }
+    for (const name of names) {
+      try {
+        const lift = api.restrict({ deny: [name] })
+        if (typeof lift === 'function') {
+          holdEffect(() => {
+            try {
+              lift()
+            } catch {
+              /* fiber 已经清过 */
+            }
+          })
+        }
+      } catch {
+        /* 这个 scope 里不认识这个名字，跳过 */
+      }
+    }
+  }
+
+  pruneStaleFishTools()
 
   // ---------------------------------------------------------------- 页面接口
   //
