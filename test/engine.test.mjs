@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { FishMemory, tokenize } from '../lib/engine.js'
-import { sealCard } from '../lib/seal.js'
+import { makeCard } from '../lib/seal.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 const NOW = Date.parse('2026-12-02T00:00:00.000Z')
@@ -50,14 +50,13 @@ test('recover：上回写到一半，载入时按 pending 补齐 versions / head
     }
     const state = read(paths.state)
 
-    // 假装 v2 的 memory 已经封好、意图也落了盘，但只写了 pending 就崩了。
+    // 假装 v2 的 memory 已经造好、意图也落了盘，但只写了 pending 就崩了。
     const v1 = chains.memory.at(-1)
-    const v2 = sealCard({
+    const v2 = makeCard({
       kind: 'memory',
       version: 2,
       createdAt: NOW,
       prev: v1.id ?? 'memory-v1',
-      prevHash: v1.seal.hash,
       payload: { section: 'memory', longTerm: [], recovered: true },
     })
     const intent = {
@@ -132,19 +131,19 @@ test('status：初始化、四段结构、基质六维、数据源清单', () =>
   }
 })
 
-test('verify：手改卡片 → 校验失败', () => {
+test('verify：版本链结构被改 → chain-broken，不再注入', () => {
   const env = setup()
   try {
     env.engine.build()
     const file = path.join(env.stateDir, 'cards', 'memory.versions.json')
     const rows = JSON.parse(fs.readFileSync(file, 'utf8'))
-    rows[0].payload.longTerm.push({ id: 'fake', text: '手改' })
+    rows[0].version = 2
     fs.writeFileSync(file, JSON.stringify(rows), 'utf8')
     env.engine.reload()
     const result = env.engine.verify()
     assert.equal(result.ok, false)
-    assert.equal(result.chains.memory.reason, 'hash-mismatch')
-    // 手改过的卡不再进上下文
+    assert.equal(result.chains.memory.reason, 'chain-broken')
+    // 结构断了的卡不再进上下文
     assert.equal(env.engine.promptText(), '')
   } finally {
     teardown(env)
@@ -180,7 +179,7 @@ test('promptText：注入三卡要点与最近事件，没建卡时为空', () =
     assert.equal(env.engine.promptText(), '')
     env.engine.build()
     const text = env.engine.promptText()
-    assert.ok(text.includes('【DSH-WHALESONG · 封存核心】'))
+    assert.ok(text.includes('【DSH-WHALESONG · 记忆核心】'))
     assert.ok(text.includes('我是：21 岁，大学生'))
     assert.ok(text.includes('我的性子：'))
     assert.ok(text.includes('L1 · 钉住的事实'))

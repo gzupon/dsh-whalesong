@@ -3,7 +3,7 @@
  *
  * 一页：设置 → 鲸歌 · 记忆（settings.section, order 49）。
  * 只展示 0.1.0 现在有的东西：
- *   三卡状态（版本 / hash / 封条 / 校验）
+ *   三卡状态（版本 / 版本链 / 校验）
  *   记忆卡四段、人格卡四段、性格卡四段
  *   数据源清单、工具说明
  * 操作只有两个：刷新、建卡 / 重建（POST /whalesong/api/build）。
@@ -262,7 +262,7 @@ window.__ModuleLoader__.load({
 
       function build(force) {
         if (force && typeof window !== 'undefined' && typeof window.confirm === 'function') {
-          if (!window.confirm('重建会在封存链尾追加新版本，确定？')) return
+          if (!window.confirm('重建会追加一个新版本，确定？')) return
         }
         var base = str(state.apiBase, API_CANDIDATES[0])
         patch({ busy: true, notice: '' })
@@ -300,12 +300,12 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.4.0 · 读 dsh-fish → 三卡 → 封存'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.5.0 · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
           { className: 'fm-actions' },
-          h(Badge, { tone: initialized ? (verified ? 'ok' : 'err') : 'idle' }, initialized ? (verified ? '已封存' : '校验失败') : '未建卡'),
+          h(Badge, { tone: initialized ? (verified ? 'ok' : 'err') : 'idle' }, initialized ? (verified ? '只读' : '校验失败') : '未建卡'),
           h('button', { className: 'fm-btn', type: 'button', onClick: load, disabled: state.loading }, state.loading ? '读取中…' : '刷新'),
           initialized
             ? h('button', { className: 'fm-btn fm-btn-warn', type: 'button', onClick: function () { build(true) }, disabled: state.busy }, state.busy ? '重建中…' : '重建')
@@ -347,7 +347,7 @@ window.__ModuleLoader__.load({
             h(KeyValue, { k: '状态目录' }, h('code', null, short(status.stateDir, 64))),
             h(KeyValue, { k: '数据源' }, h('code', null, str(fish.root, '未配置'))),
             h(KeyValue, { k: '已建卡' }, initialized ? '是' : '否'),
-            h(KeyValue, { k: '封存校验' }, verified ? '三条链通过' : '未通过'),
+            h(KeyValue, { k: '版本链' }, verified ? '版本链结构通过' : '未通过'),
             h(KeyValue, { k: '矩阵' }, arr(status.substrate).length + ' 维'),
             h(KeyValue, { k: '失败' }, state.notice || '—'),
           ),
@@ -368,7 +368,7 @@ window.__ModuleLoader__.load({
                       { className: 'fm-chip-card', key: kind },
                       h('div', { className: 'fm-chip-name' }, label),
                       h('div', { className: 'fm-chip-meta' }, info ? 'v' + num(info.version, 0) + ' · ' + num(info.versionCount, 0) + ' 版' : '未建'),
-                      h('div', { className: 'fm-chip-hash' }, info ? hashShort(info.hash) : '—'),
+                      h('div', { className: 'fm-chip-hash' }, info ? (info.hash ? hashShort(info.hash) : '无封条') : '—'),
                     )
                   }),
                 ),
@@ -547,8 +547,8 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-tools' },
           [
-            ['fish_build', '写', '读 dsh-fish → 解析 → 三卡 → 封存；重建要 force'],
-            ['fish_status', '读', '版本 / 封条 / 校验 / 四段计数 / 基质 / 数据源'],
+            ['fish_build', '写', '读 dsh-fish → 解析 → 三卡 → 只读；重建要 force'],
+            ['fish_status', '读', '版本 / 版本链 / 校验 / 四段计数 / 基质 / 数据源'],
             ['fish_verify', '读', '复算三条卡片链'],
             ['fish_recall', '读', '长期记忆与记忆事件的字面检索'],
           ].map(function (row, index) {
@@ -561,7 +561,7 @@ window.__ModuleLoader__.load({
             )
           }),
         ),
-        h(Note, null, '对 dsh-fish 只读；手改卡片 → 链断 → 提示段为空；页面不提供编辑卡片的入口。'),
+        h(Note, null, '对 dsh-fish 只读；手改 head 或版本链结构 → 校验失败；页面不提供编辑卡片的入口。'),
       )
 
       // 提示段预览（页面底部）
@@ -571,7 +571,7 @@ window.__ModuleLoader__.load({
       function promptEmptyText() {
         var reason = promptInfo ? str(promptInfo.emptyReason) : ''
         if (reason === 'not-built') return '还没建卡——先点右上角「建卡」。'
-        if (reason === 'chain-broken') return '封存链断了，提示段已关闭；先 fish_verify 看哪张卡被改过。'
+        if (reason === 'chain-broken') return '版本链断了，提示段已关闭；先 fish_verify 看断在哪一版。'
         return '这一轮没有注入内容（接口没回，或引擎没给）。'
       }
 
@@ -625,9 +625,9 @@ window.__ModuleLoader__.load({
         attentionTone = 'warn'
         attentionText = '提示段现在是空的——' + promptEmptyText()
       } else if (promptText) {
-        attentionText = '运行正常：三卡已封存，下一轮提示段 ' + num(promptInfo.length, 0) + ' 字 / 预算 ' + num(promptInfo.budget, 6000) + '。'
+        attentionText = '运行正常：三卡就绪，下一轮提示段 ' + num(promptInfo.length, 0) + ' 字 / 预算 ' + num(promptInfo.budget, 6000) + '。'
       } else {
-        attentionText = '三卡已封存；提示段预览还没读回来，点「刷新」。'
+        attentionText = '三卡就绪；提示段预览还没读回来，点「刷新」。'
       }
 
       var attention = h(
@@ -704,7 +704,7 @@ window.__ModuleLoader__.load({
               Card,
               { title: '还没建卡', meta: '一次建三张', wide: true },
               h(Note, null, '把 profile 的 fishDir 指到大肥鱼状态目录，点右上角「建卡」。'),
-              h(Note, null, '要重建就点「重建」——会在封存链尾追加新版本，不覆盖旧版。'),
+              h(Note, null, '要重建就点「重建」——会在版本链尾追加新版本，不覆盖旧版。'),
             ),
             advanced,
           )

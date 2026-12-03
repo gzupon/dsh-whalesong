@@ -105,8 +105,8 @@ def arrow(draw, pts, color=(120, 128, 140), width=2, dash=False):
 img = Image.new("RGB", (W, H), BG)
 d = ImageDraw.Draw(img)
 
-d.text((45, 26), "DSH-WHALESONG · 0.1.6 运行流程", font=ETITLE, fill=TEXT)
-d.text((45, 74), "写：dsh-fish → 解析 → 三卡 → 封存　　读：每轮注入 + 四个工具 + 设置页（order 49）", font=ESMALL, fill=MUTED)
+d.text((45, 26), "DSH-WHALESONG · 0.5.0 运行流程", font=ETITLE, fill=TEXT)
+d.text((45, 74), "写：dsh-fish → 解析 → 三卡 → 只读　　读：每轮注入 + 四个工具 + 设置页（order 49）", font=ESMALL, fill=MUTED)
 
 # ---------------- ① 建卡（写路径） ----------------
 d.text((45, 112), "① 建卡（写路径）", font=EBAND, fill=(59, 130, 246))
@@ -119,7 +119,7 @@ box(d, xs[0], row_y, box_w, box_h, "dsh-fish（只读）", "events.jsonl · 她�
 box(d, xs[1], row_y, box_w, box_h, "lib/dshfish.js", "读材料：meta 跳过 · 正文截断\n缺文件不抛错", "parse", "只读")
 box(d, xs[2], row_y, box_w, box_h, "lib/persona.js", "取源：seed ＞「你是谁」＞ 全文\n切段 → 抽八类字段 + 六维基质", "parse", "规则式")
 box(d, xs[3], row_y, box_w, box_h, "lib/cards.js", "三卡 payload\n记忆 / 人格 / 性格（各四段）", "card")
-box(d, xs[4], row_y, box_w, box_h, "lib/seal.js", "sha256 封存链\nv1 → vN，逐版追加", "seal", "防篡改")
+box(d, xs[4], row_y, box_w, box_h, "lib/seal.js", "版本链（无哈希）\nv1 → vN，逐版追加", "seal", "只读")
 
 for i in range(4):
     arrow(d, [(xs[i] + box_w + 4, row_y + box_h // 2), (xs[i + 1] - 4, row_y + box_h // 2)])
@@ -144,7 +144,7 @@ for x in rxs:
     arrow(d, [(x + run_w // 2, 486), (x + run_w // 2, run_y - 4)])
 
 box(d, rxs[0], run_y, run_w, run_h, "每轮注入：lib/engine.js", "promptText()：verify → 预算 6000 裁剪\ndefault 顺序：我是 → 我在意 → 性子 → 说话\n→ L1 事实 → 近期事件\n→ systemPrompt.section（order 20）", "run", "链断 → 空")
-box(d, rxs[1], run_y, run_w, run_h, "工具（4 个）", "fish_build：唯一写口，force 才追加版本\nfish_status：版本/封条/四段计数\nfish_verify：三条链复算\nfish_recall：长期记忆 + 事件检索", "run")
+box(d, rxs[1], run_y, run_w, run_h, "工具（4 个）", "fish_build：唯一写口，force 才追加版本\nfish_status：版本/链/四段计数\nfish_verify：结构校验\nfish_recall：长期记忆 + 事件检索", "run")
 box(d, rxs[2], run_y, run_w, run_h, "页面：设置 → 鲸歌 · 记忆", "order 49 · 注意力条（未建卡/链断/空/正常）\n三卡四段 · 提示段预览 · 细节折叠\nclient.js ← /whalesong/api/*（64 格候选）", "run", "只读")
 
 # ---------------- 图例 ----------------
@@ -154,7 +154,7 @@ legend = [
     ("source", "只读数据源"),
     ("parse", "解析（规则、确定性）"),
     ("card", "三卡"),
-    ("seal", "封存链"),
+    ("seal", "版本链"),
     ("store", "状态目录"),
     ("run", "运行时出口"),
 ]
@@ -165,7 +165,7 @@ for style, label in legend:
     d.text((lx + 34, legend_y - 2), label, font=ESMALL, fill=MUTED)
     lx += 34 + ESMALL.getlength(label) + 34
 
-d.text((45, legend_y + 34), "注：pending-build.json 里的意图在载入时重放，写入幂等；手改卡片 → 链断 → 注入为空。", font=ESMALL, fill=MUTED)
+d.text((45, legend_y + 34), "注：pending 意图在载入时重放，写入幂等；结构坏了 → 提示段为空；payload 手改不可检测（0.5.0 删了哈希封条）。", font=ESMALL, fill=MUTED)
 d.text((45, legend_y + 58), "详细见 docs/00-开发文档-总览与目标台账.md §2 / §7。", font=ESMALL, fill=MUTED)
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "flow.png")

@@ -6,8 +6,8 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=14'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=14'
+import { FishMemory } from './lib/engine.js?rev=15'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=15'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -77,7 +77,7 @@ export function apply(ctx, config = {}) {
   tool({
     name: 'fish_status',
     description:
-      'Read DSH-WHALESONG state: whether the three cards exist, card versions and sha256 seals, integrity, the four sections of each card, substrate values, source file inventory, and L0–L3 layer counts (index / facts / events / archive).',
+      'Read DSH-WHALESONG state: whether the three cards exist, card versions, version-chain integrity, the four sections of each card, substrate values, source file inventory, and L0–L3 layer counts (index / facts / events / archive).',
     parameters: { type: 'object', properties: {}, required: [] },
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
     execute: () => engineFor().status(),
@@ -86,7 +86,7 @@ export function apply(ctx, config = {}) {
   tool({
     name: 'fish_build',
     description:
-      'Build the three cards from dsh-fish data: memory (long-term memory / decay / events / substrate), persona (identity / values / cognition / behavior), character (traits / emotions / speech / decisions). Seals them into a version chain and derives the L0 index (id + preview pointers) for prompt assembly. Refuses when already built unless force=true (then appends a new version).',
+      'Build the three cards from dsh-fish data: memory (long-term memory / decay / events / substrate), persona (identity / values / cognition / behavior), character (traits / emotions / speech / decisions). Appends them to a version chain and derives the L0 index (id + preview pointers) for prompt assembly. Refuses when already built unless force=true (then appends a new version).',
     parameters: {
       type: 'object',
       properties: {
@@ -100,7 +100,7 @@ export function apply(ctx, config = {}) {
 
   tool({
     name: 'fish_verify',
-    description: 'Recompute every card hash chain and report the first broken link. Read-only.',
+    description: 'Check the version chain structure and report the first broken link. Read-only.',
     parameters: { type: 'object', properties: {}, required: [] },
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
     execute: () => engineFor().verify(),
