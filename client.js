@@ -59,6 +59,16 @@ window.__ModuleLoader__.load({
       return text.length > max ? text.slice(0, max) + '…' : text
     }
 
+    // 路径：家目录缩成 ~，太长只留最后两段；完整值放 title，不硬拆单词。
+    function shortPath(value) {
+      var text = str(value)
+      if (!text) return '—'
+      var shown = text.replace(/^[A-Za-z]:\\Users\\[^\\]+\\/, '~\\')
+      if (shown.length <= 40) return shown
+      var parts = shown.split('\\')
+      return parts.length > 2 ? '…\\' + parts.slice(-2).join('\\') : short(shown, 40)
+    }
+
     function hashShort(value) {
       var text = str(value)
       if (!text) return '—'
@@ -300,7 +310,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.5.1 · 读 dsh-fish → 三卡 → 只读'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.5.2 · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
@@ -344,8 +354,8 @@ window.__ModuleLoader__.load({
           h(
             'div',
             null,
-            h(KeyValue, { k: '状态目录' }, h('code', null, short(status.stateDir, 64))),
-            h(KeyValue, { k: '数据源' }, h('code', null, str(fish.root, '未配置'))),
+            h(KeyValue, { k: '状态目录' }, h('code', { title: str(status.stateDir) }, shortPath(status.stateDir))),
+            h(KeyValue, { k: '数据源' }, h('code', { title: str(fish.root) }, shortPath(fish.root))),
             h(KeyValue, { k: '已建卡' }, initialized ? '是' : '否'),
             h(KeyValue, { k: '版本链' }, verified ? '版本链结构通过' : '未通过'),
             h(KeyValue, { k: '矩阵' }, arr(status.substrate).length + ' 维'),
@@ -380,7 +390,7 @@ window.__ModuleLoader__.load({
       var sourceCard = h(
         Card,
         { title: '数据源', meta: fish.exists ? '只读' : '目录不存在' },
-        h(KeyValue, { k: '根目录' }, h('code', null, str(fish.root, '未配置 fishDir'))),
+        h(KeyValue, { k: '根目录' }, h('code', { title: str(fish.root) }, shortPath(fish.root) || '未配置 fishDir')),
         h(
           'div',
           { className: 'fm-files' },
