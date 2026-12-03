@@ -150,6 +150,25 @@ test('verify：版本链结构被改 → chain-broken，不再注入', () => {
   }
 })
 
+test('eligibility：撤回的记录不进注入，status 给出原因', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const file = path.join(env.stateDir, 'cards', 'memory.versions.json')
+    const rows = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const target = rows[0].payload.longTerm[0]
+    target.status = 'retracted'
+    fs.writeFileSync(file, JSON.stringify(rows), 'utf8')
+    env.engine.reload()
+    assert.equal(env.engine.promptText().includes(String(target.text).slice(0, 40)), false)
+    const eligibility = env.engine.status().eligibility
+    assert.equal(eligibility.memory.byReason.retracted, 1)
+    assert.ok(eligibility.memory.excluded >= 1)
+  } finally {
+    teardown(env)
+  }
+})
+
 test('verify：head 被改报 head-mismatch；head 删掉不算（能按链重建）', () => {
   const env = setup()
   try {

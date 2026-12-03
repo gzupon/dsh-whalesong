@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { eligibilityFilter, normalizeRecord } from '../lib/eligibility.js'
+
+const NOW = Date.parse('2026-12-03T00:00:00.000Z')
+
+function rec(overrides = {}) {
+  return {
+    id: overrides.id ?? 'm1',
+    text: overrides.text ?? '主人不吃香菜',
+    status: 'active',
+    scope: { profile: 'default', conversation: null, owner: 'main' },
+    validFrom: '2026-12-01T00:00:00.000Z',
+    validUntil: null,
+    confidence: 0.9,
+    evidence: [{ sourceId: 'evt_1', kind: 'user_explicit', at: '2026-12-01T00:00:00.000Z' }],
+    origin: { kind: 'user_event', pluginId: null, artifactKind: null },
+    relations: { supersedes: [], contradicts: [], derivedFrom: [] },
+    ...overrides,
+  }
+}
+
+test('eligibility：active 且有证据 → 通过', () => {
+  const result = eligibilityFilter([rec()], { now: NOW })
+  assert.equal(result.kept.length, 1)
+  assert.equal(result.excluded.length, 0)
+})
+
+test('eligibility：scope 不匹配 → scope_mismatch；通配不算', () => {
+  const scope = { profile: 'work', conversation: null, owner: null }
+  assert.equal(eligibilityFilter([rec()], { now: NOW, scope }).byReason.scope_mismatch, 1)
+  const open = rec({ scope: { profile: null, conversation: null, owner: null } })
+  assert.equal(eligibilityFilter([open], { now: NOW, scope }).kept.length, 1)
+})
+
+test('eligibility：撤回 / 替代 / 过期 / 过时 / 争议 都是硬淘汰', () => {
+  const cases = [
+    ['retracted', { status: 'retracted' }],
+    ['stale', { status: 'stale' }],
+    ['archived', { status: 'archived' }],
+    ['expired', { status: 'expired' }],
+    ['conflict_unresolved', { status: 'disputed' }],
+  ]
+  for (const [reason, override] of cases) {
+    const result = eligibilityFilter([rec(override)], { now: NOW })
+    assert.equal(result.excluded[0].reason, reason, reason)
+  }
+})
+
+test('eligibility：validUntil 过期 → expired；validFrom 在未来 → not_yet_valid', () => {
+  assert.equal(
+    eligibilityFilter([rec({ validUntil: '2026-12-02T00:00:00.000Z' })], { now: NOW }).byReason.expired,
+    1,
+  )
+  assert.equal(
+    eligibilityFilter([rec({ validFrom: '2026-12-04T00:00:00.000Z' })], { now: NOW }).byReason.not_yet_valid,
+    1,
+  )
+})
+
+test('eligibility：替代关系与未裁定冲突都在排序前淘汰', () => {
+  const newer = rec({ id: 'm2', relations: { supersedes: ['m1'], contradicts: [], derivedFrom: [] } })
+  const result = eligibilityFilter([rec(), newer], { now: NOW })
+  assert.equal(result.byReason.superseded, 1)
+  assert.equal(result.kept.length, 1)
+
+  const a = rec({ id: 'a', relations: { supersedes: [], contradicts: ['b'], derivedFrom: [] } })
+  const b = rec({ id: 'b', relations: { supersedes: [], contradicts: [], derivedFrom: [] } })
+  const conflicted = eligibilityFilter([a, b], { now: NOW })
+  assert.equal(conflicted.byReason.conflict_unresolved, 2)
+  assert.equal(conflicted.kept.length, 0)
+})
+
+test('eligibility：插件快照/派生/诊断/未知来源拒收，血缘也查', () => {
+  for (const kind of ['plugin_system_snapshot', 'plugin_derived_summary', 'plugin_diagnostic', 'unknown']) {
+    const result = eligibilityFilter([rec({ origin: { kind, pluginId: 'x', artifactKind: null } })], { now: NOW })
+    assert.equal(result.excluded[0].reason, kind === 'unknown' ? 'unknown_provenance' : kind)
+  }
+  const parent = rec({ id: 'p', origin: { kind: 'plugin_derived_summary', pluginId: 'x', artifactKind: null } })
+  const child = rec({ id: 'c', relations: { supersedes: [], contradicts: [], derivedFrom: ['p'] } })
+  assert.equal(eligibilityFilter([parent, child], { now: NOW }).byReason.plugin_derived_summary, 2)
+  const orphan = rec({ id: 'o', relations: { supersedes: [], contradicts: [], derivedFrom: ['missing'] } })
+  assert.equal(eligibilityFilter([orphan], { now: NOW }).byReason.unknown_provenance, 1)
+})
+
+test('eligibility：没有证据 → unknown_provenance；旧卡按 source 兜底', () => {
+  const noEvidence = rec({ evidence: [] })
+  assert.equal(eligibilityFilter([noEvidence], { now: NOW }).byReason.unknown_provenance, 1)
+  const legacy = { id: 'old', text: '旧卡', source: 'diary', at: '2026-12-01T00:00:00.000Z' }
+  assert.equal(eligibilityFilter([legacy], { now: NOW }).kept.length, 1)
+})
+
+test('normalizeRecord：缺字段补默认，但显式 unknown 不冒充用户事实', () => {
+  const normalized = normalizeRecord({ id: 'x', text: 't', source: 'seed' })
+  assert.equal(normalized.status, 'active')
+  assert.equal(normalized.origin.kind, 'user_event')
+  assert.equal(normalized.evidence.length, 1)
+  const unknown = normalizeRecord({ id: 'y', text: 't', origin: { kind: 'unknown' } })
+  assert.equal(unknown.origin.kind, 'unknown')
+})

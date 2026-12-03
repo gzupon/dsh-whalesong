@@ -57,6 +57,8 @@ plugin_manager install_bundle  →  <插件目录>
 - 低于 `injectMinWeight` 的条目不再进 L0，但**卡不改、条目删不删**；调小阈值或再命中一次，它又回来。
 - 配置：`weightHalfLifeDays`（30）、`reinforceGain`（0.25）、`pinnedBoost`（0.5）、`injectMinWeight`（0，不过滤）。
 
+- **硬资格过滤**：被撤回、被替代、过期、有未裁定冲突、来源不明或插件派生的记录，在注入前就被淘汰（`fish_status.eligibility` 可看原因）。
+
 ## 工具
 
 | 工具 | 权限 | 说明 |

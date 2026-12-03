@@ -12,7 +12,10 @@ function fixture() {
         { id: 'mem-a', text: 'x'.repeat(200), pinned: false, at: '2026-11-30T00:00:00.000Z', field: 'fact', source: 'seed' },
         { id: 'mem-b', text: '喜欢海', pinned: true, at: '2026-11-01T00:00:00.000Z', field: 'preference', source: 'diary' },
       ],
-      events: [{ id: 'e1' }, { id: 'e2' }],
+      events: [
+        { id: 'e1', source: 'fish', text: '事件一' },
+        { id: 'e2', source: 'fish', text: '事件二' },
+      ],
     },
     persona: { identity: { summary: '21 岁，大学生' }, values: [{ text: '护短' }, { text: '有主见' }] },
     character: { traits: [{ key: '嘴碎', strength: 68 }] },

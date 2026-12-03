@@ -26,6 +26,14 @@ test('记忆卡：长期记忆 / 遗忘曲线 / 记忆事件 / 人格基质 四�
     assert.equal(memory.events.length, 2)
     assert.deepEqual(Object.keys(memory.substrate).sort(), ['caution', 'curiosity', 'independence', 'persistence', 'playfulness', 'warmth'])
     assert.equal(memory.totals.people, 2)
+    // 记录契约
+    const row = memory.longTerm[0]
+    assert.equal(row.status, 'active')
+    assert.ok(row.scope && row.scope.profile)
+    assert.ok(row.evidence.length > 0)
+    assert.ok(row.origin && row.origin.kind)
+    assert.ok(Array.isArray(row.relations.supersedes))
+    assert.ok(memory.events[0].status === 'active' && memory.events[0].evidence.length > 0)
   } finally {
     removeDir(root)
   }

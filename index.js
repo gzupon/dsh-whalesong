@@ -6,8 +6,8 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=17'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=17'
+import { FishMemory } from './lib/engine.js?rev=18'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=18'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -77,7 +77,7 @@ export function apply(ctx, config = {}) {
   tool({
     name: 'fish_status',
     description:
-      'Read DSH-WHALESONG state: whether the three cards exist, card versions, version-chain integrity, the four sections of each card, substrate values, source file inventory, and L0–L3 layer counts (index / facts / events / archive).',
+      'Read DSH-WHALESONG state: whether the three cards exist, card versions, version-chain integrity, the four sections of each card, substrate values, source file inventory, L0–L3 layer counts (index / facts / events / archive), and eligibility kept/excluded reasons.',
     parameters: { type: 'object', properties: {}, required: [] },
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
     execute: () => engineFor().status(),
