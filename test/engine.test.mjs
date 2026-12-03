@@ -204,12 +204,43 @@ test('recall：字面命中长期记忆与事件，跨不过别的词', () => {
   const env = setup()
   try {
     env.engine.build()
+    const accessFile = path.join(env.stateDir, 'access.json')
+    assert.equal(fs.existsSync(accessFile), false)
     const hit = env.engine.recall({ query: '岚岚' })
     assert.equal(hit.ok, true)
     assert.ok(hit.total > 0)
+    assert.ok(hit.hits[0].weight !== null)
+    assert.equal(fs.existsSync(accessFile), true)
+    const ledger = JSON.parse(fs.readFileSync(accessFile, 'utf8'))
+    assert.ok(Object.keys(ledger.items).length > 0)
+    assert.ok(env.engine.status().weights.hits >= 1)
     const miss = env.engine.recall({ query: '量子纠缠' })
     assert.equal(miss.total, 0)
     assert.deepEqual(env.engine.recall({ query: '' }).hits, [])
+  } finally {
+    teardown(env)
+  }
+})
+
+test('权重：阈值只挡不删；access 坏了也能用', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const strict = new FishMemory({
+      stateDir: env.stateDir,
+      config: { fishDir: env.fishRoot, injectMinWeight: 5 },
+      now: () => NOW,
+    })
+    const text = strict.promptText()
+    assert.equal(text.includes('- 索 '), false)
+    const status = strict.status()
+    assert.ok(status.weights.belowMin > 0)
+    assert.ok(status.weights.items > status.weights.belowMin)
+
+    fs.writeFileSync(path.join(env.stateDir, 'access.json'), '{broken', 'utf8')
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    assert.equal(fresh.status().weights.hits, 0)
+    assert.equal(fresh.recall({ query: '岚岚' }).ok, true)
   } finally {
     teardown(env)
   }

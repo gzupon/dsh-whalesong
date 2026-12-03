@@ -45,3 +45,27 @@ test('preview：折空白、截断', () => {
   assert.equal(preview('  a\n\n b  ', 10), 'a b')
   assert.equal(preview('字'.repeat(80)).length, PREVIEW_MAX)
 })
+
+test('权重：命中加分、越久越衰减、钉住有加成', () => {
+  const now = NOW
+  const base = buildIndex(fixture())
+  const plain = base.items.find((row) => row.id === 'mem-a')
+  const pinned = base.items.find((row) => row.id === 'mem-b')
+  assert.ok(pinned.weight > plain.weight)
+
+  const recent = buildIndex({
+    ...fixture(),
+    access: { schema: 'dsh-fish-memory/access@1', items: { 'mem-a': { hits: 4, last: '2026-12-02T00:00:00.000Z' } } },
+    weights: { halfLifeDays: 30, reinforceGain: 0.25, pinnedBoost: 0.5 },
+  }).items.find((row) => row.id === 'mem-a')
+  assert.ok(recent.weight > plain.weight)
+  assert.equal(recent.hits, 4)
+
+  const stale = buildIndex({
+    ...fixture(),
+    access: { schema: 'dsh-fish-memory/access@1', items: { 'mem-a': { hits: 4, last: '2026-09-01T00:00:00.000Z' } } },
+    weights: { halfLifeDays: 30, reinforceGain: 0.25, pinnedBoost: 0.5 },
+  }).items.find((row) => row.id === 'mem-a')
+  assert.ok(stale.weight < recent.weight)
+  assert.ok(stale.weight > plain.weight - 0.001)
+})

@@ -32,6 +32,8 @@ test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes('fm-attention'))
   assert.ok(source.includes('fm-layers'))
   assert.ok(source.includes('分层 · L0–L3'))
+  assert.ok(source.includes('fm-weights'))
+  assert.ok(source.includes('权重 · 强化 · 遗忘'))
   assert.ok(source.includes("'details'"))
   assert.ok(source.includes('运行正常'))
   assert.equal(source.includes('document.body'), false)

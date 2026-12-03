@@ -18,6 +18,12 @@
         injectMaxChars: 6000
         # L0 索引最多注入几条线索（4–24）
         injectIndexItems: 8
+        # 权重：命中一次加多少、钉住加多少、多少天衰减一半
+        weightHalfLifeDays: 30
+        reinforceGain: 0.25
+        pinnedBoost: 0.5
+        # 低于这个权重就不进 L0（0 = 不过滤；只影响注入，不删条目）
+        injectMinWeight: 0
         # 遗忘曲线：每 N 天降一档
         decayIntervalDays: 7
         # 多少天后可归档（只改标记，不删原文）

@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.3.0 — 2026-12-02
+
+权重、强化、遗忘（遗忘 ≠ 删除）。
+
+- 权重 = 基数（钉住有加成）+ 清晰度/500 + `hits × reinforceGain × 0.5^(距上次命中/半衰)`。
+- `fish_recall` 命中写 `access.json`（`hits / first / last`），build 不重置；坏文件当空账本。
+- 注入按权重排序；`injectMinWeight` 低于阈值只挡不注入，条目不删。
+- 配置：`weightHalfLifeDays` / `reinforceGain` / `pinnedBoost` / `injectMinWeight`。
+- `fish_status.weights` + 页面「权重 · 强化 · 遗忘」卡。
+- 测试 56 → **58**。
+
 ## 0.2.1 — 2026-12-02
 
 体检修复。

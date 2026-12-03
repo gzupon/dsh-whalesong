@@ -47,6 +47,12 @@ plugin_manager install_bundle  →  <插件目录>
 索引是派生文件：丢了、旧了，会按当前三卡重算，不影响封存校验。
 `cards/*.json` 是视图文件：手改会被 `fish_verify` 报 `head-mismatch` 并停止注入；删掉能按 `*.versions.json` 重建。
 
+## 权重 · 强化 · 遗忘
+
+- 权重 = 钉住加成 + 清晰度 + 「命中次数 × 增益 × 半衰」；`fish_recall` 命中一次就记进 `access.json`。
+- 低于 `injectMinWeight` 的条目不再进 L0，但**卡不改、条目删不删**；调小阈值或再命中一次，它又回来。
+- 配置：`weightHalfLifeDays`（30）、`reinforceGain`（0.25）、`pinnedBoost`（0.5）、`injectMinWeight`（0，不过滤）。
+
 ## 工具
 
 | 工具 | 权限 | 说明 |
