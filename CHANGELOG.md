@@ -3,6 +3,16 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.7.0 — 2026-12-03
+
+提示计划原语（设计第 2 步）。
+
+- 新增 `lib/plan.js`：`budgetPlan` 五层固定配额 22/38/20/10/10，总和恒等于 B。
+- `sortRecords` 稳定 tie-break；`selectLayer` 原子装入并产出 item_too_large / budget_low_priority / empty_text。
+- `composePlan` + 纯 `promptText(plan)`；reserve 不注入，层间不转借。
+- 运行时注入尚未接线；estimator/冻结/预览留给第 3–5 步。
+- 测试 70 → **78**。
+
 ## 0.6.0 — 2026-12-03
 
 记录契约与硬资格过滤（设计第 1 步）。
