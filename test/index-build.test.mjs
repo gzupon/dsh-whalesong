@@ -55,7 +55,7 @@ test('权重：命中加分、越久越衰减、钉住有加成', () => {
 
   const recent = buildIndex({
     ...fixture(),
-    access: { schema: 'dsh-fish-memory/access@1', items: { 'mem-a': { hits: 4, last: '2026-12-02T00:00:00.000Z' } } },
+    access: { schema: 'dsh-whalesong/access@1', items: { 'mem-a': { hits: 4, last: '2026-12-02T00:00:00.000Z' } } },
     weights: { halfLifeDays: 30, reinforceGain: 0.25, pinnedBoost: 0.5 },
   }).items.find((row) => row.id === 'mem-a')
   assert.ok(recent.weight > plain.weight)
@@ -63,7 +63,7 @@ test('权重：命中加分、越久越衰减、钉住有加成', () => {
 
   const stale = buildIndex({
     ...fixture(),
-    access: { schema: 'dsh-fish-memory/access@1', items: { 'mem-a': { hits: 4, last: '2026-09-01T00:00:00.000Z' } } },
+    access: { schema: 'dsh-whalesong/access@1', items: { 'mem-a': { hits: 4, last: '2026-09-01T00:00:00.000Z' } } },
     weights: { halfLifeDays: 30, reinforceGain: 0.25, pinnedBoost: 0.5 },
   }).items.find((row) => row.id === 'mem-a')
   assert.ok(stale.weight < recent.weight)

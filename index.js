@@ -1,15 +1,15 @@
 /**
- * DSH-FISH-MEMORY · Host 入口
+ * DSH-WHALESONG · Host 入口
  *
  * 四件事：注册四个工具、挂一个提示段、把配置转成引擎、按候选前缀挂页面接口。
  * 没有定时器、不挂会话事件——建卡靠人喊一声。
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=12'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=12'
+import { FishMemory } from './lib/engine.js?rev=14'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=14'
 
-export const name = 'dsh-fish-memory'
+export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
 
 export function apply(ctx, config = {}) {
@@ -29,7 +29,7 @@ export function apply(ctx, config = {}) {
   // ---------------------------------------------------------------- 提示段
 
   ctx.systemPrompt?.section?.({
-    name: 'fish-memory',
+    name: 'whalesong',
     order: 20,
     // 宿主只读 `text`；记忆正文里出现 `{{` 不能当模板解析。
     interpolate: false,
@@ -77,7 +77,7 @@ export function apply(ctx, config = {}) {
   tool({
     name: 'fish_status',
     description:
-      'Read DSH-FISH-MEMORY state: whether the three cards exist, card versions and sha256 seals, integrity, the four sections of each card, substrate values, source file inventory, and L0–L3 layer counts (index / facts / events / archive).',
+      'Read DSH-WHALESONG state: whether the three cards exist, card versions and sha256 seals, integrity, the four sections of each card, substrate values, source file inventory, and L0–L3 layer counts (index / facts / events / archive).',
     parameters: { type: 'object', properties: {}, required: [] },
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
     execute: () => engineFor().status(),
@@ -207,5 +207,5 @@ export function apply(ctx, config = {}) {
 
 function defaultStateDir() {
   const home = process.env.DSH_HOME || path.join(process.env.HOME || process.env.USERPROFILE || '.', '.dsh')
-  return path.join(home, 'fish-memory')
+  return path.join(home, 'whalesong')
 }

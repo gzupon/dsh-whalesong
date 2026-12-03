@@ -1,4 +1,4 @@
-"""生成 DSH-FISH-MEMORY 运行流程图（0.1.6）。仅用 Pillow。"""
+﻿"""生成 DSH-WHALESONG 运行流程图（0.4.0）。仅用 Pillow。"""
 import os
 from PIL import Image, ImageDraw, ImageFont
 
@@ -105,7 +105,7 @@ def arrow(draw, pts, color=(120, 128, 140), width=2, dash=False):
 img = Image.new("RGB", (W, H), BG)
 d = ImageDraw.Draw(img)
 
-d.text((45, 26), "DSH-FISH-MEMORY · 0.1.6 运行流程", font=ETITLE, fill=TEXT)
+d.text((45, 26), "DSH-WHALESONG · 0.1.6 运行流程", font=ETITLE, fill=TEXT)
 d.text((45, 74), "写：dsh-fish → 解析 → 三卡 → 封存　　读：每轮注入 + 四个工具 + 设置页（order 49）", font=ESMALL, fill=MUTED)
 
 # ---------------- ① 建卡（写路径） ----------------
@@ -129,7 +129,7 @@ store_x, store_y, store_w, store_h = 430, 330, 660, 112
 d.text((45, 300), "② 落盘（一个状态目录）", font=EBAND, fill=(109, 91, 208))
 arrow(d, [(xs[4] + box_w // 2, row_y + box_h + 4), (xs[4] + box_w // 2, 302), (store_x + store_w // 2, 302), (store_x + store_w // 2, store_y - 4)])
 d.text((xs[4] + box_w // 2 - 250, 274), "pending → versions → head → state", font=ESMALL, fill=MUTED)
-box(d, store_x, store_y, store_w, store_h, "~/.dsh/fish-memory", "cards/memory.json · memory.versions.json · persona/character 同构\nstate.json · pending-build.json（写一半崩了下次载入重放）", "store", "pending 自愈")
+box(d, store_x, store_y, store_w, store_h, "~/.dsh/whalesong", "cards/memory.json · memory.versions.json · persona/character 同构\nstate.json · pending-build.json（写一半崩了下次载入重放）", "store", "pending 自愈")
 
 # ---------------- ③ 读路径 ----------------
 d.text((45, 492), "③ 运行（读路径）", font=EBAND, fill=(219, 39, 119))
@@ -145,7 +145,7 @@ for x in rxs:
 
 box(d, rxs[0], run_y, run_w, run_h, "每轮注入：lib/engine.js", "promptText()：verify → 预算 6000 裁剪\ndefault 顺序：我是 → 我在意 → 性子 → 说话\n→ L1 事实 → 近期事件\n→ systemPrompt.section（order 20）", "run", "链断 → 空")
 box(d, rxs[1], run_y, run_w, run_h, "工具（4 个）", "fish_build：唯一写口，force 才追加版本\nfish_status：版本/封条/四段计数\nfish_verify：三条链复算\nfish_recall：长期记忆 + 事件检索", "run")
-box(d, rxs[2], run_y, run_w, run_h, "页面：设置 → 鱼的记忆", "order 49 · 注意力条（未建卡/链断/空/正常）\n三卡四段 · 提示段预览 · 细节折叠\nclient.js ← /fish-memory/api/*（16 格候选）", "run", "只读")
+box(d, rxs[2], run_y, run_w, run_h, "页面：设置 → 鲸歌 · 记忆", "order 49 · 注意力条（未建卡/链断/空/正常）\n三卡四段 · 提示段预览 · 细节折叠\nclient.js ← /whalesong/api/*（64 格候选）", "run", "只读")
 
 # ---------------- 图例 ----------------
 legend_y = 700

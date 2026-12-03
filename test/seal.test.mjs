@@ -21,6 +21,15 @@ test('sealCard：v1 没有前驱，hash 是 sha256', () => {
   assert.equal(verifyCard(sealed).ok, true)
 })
 
+test('verifyCard：改名前的旧 schema 仍可验（hash 按卡上原值复算）', () => {
+  const sealed = card()
+  const legacy = JSON.parse(JSON.stringify(sealed))
+  legacy.schema = 'fish-memory/card@1'
+  legacy.payload.schema = 'dsh-fish-memory/payload@1'
+  legacy.seal.hash = cardHash(legacy)
+  assert.equal(verifyCard(legacy).ok, true)
+})
+
 test('verifyCard：改一个字节就 hash-mismatch', () => {
   const sealed = card()
   const tampered = JSON.parse(JSON.stringify(sealed))

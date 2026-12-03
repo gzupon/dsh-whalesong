@@ -1,14 +1,14 @@
-# DSH-FISH-MEMORY —— DSH bundle patch
+# DSH-WHALESONG —— DSH bundle patch
 #
 # 只放「所有人通用」的默认值。fishDir 是本机路径，必须写在使用者自己
 # profile 的 cordis.patch.yml 里（loader 对 id 定向配置是整块替换）。
 # 发布前确认这个文件里没有任何绝对路径。
 
 - insert:
-    - id: fish-memory
-      name: dsh-fish-memory
+    - id: whalesong
+      name: dsh-whalesong
       config:
-        # 卡片状态目录；留空 = $DSH_HOME/fish-memory
+        # 卡片状态目录；留空 = $DSH_HOME/whalesong
         stateDir: ''
         # dsh-fish（大肥鱼）的状态目录；留空 = 没数据源，fish_build 会报 no-source
         fishDir: ''

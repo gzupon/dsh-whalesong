@@ -1,7 +1,18 @@
-# DSH-FISH-MEMORY · 更新记录
+# DSH-WHALESONG · 更新记录
 
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
+
+## 0.4.0 — 2026-12-03
+
+改名「鲸歌」，包名 `dsh-whalesong`。
+
+- 包名 / 插件名 / schema / 路由 / section / slot / 数据目录全部改名。
+- 数据目录默认 `$DSH_HOME/whalesong`；旧 `~/.dsh/fish-memory` 已复制过去并留作备份。
+- 界面「鲸歌 · 记忆」，提示段头 `【DSH-WHALESONG · 封存核心】`。
+- 兼容旧 `fish-memory/card@1` 卡与旧 `access` schema；写回升级为新 schema。
+- 工具名 `fish_*` 与数据源 `dsh-fish` 保持不变。
+- 仓库：`gzupon/dsh-whalesong`（GitHub 改名后旧地址跳转）。
 
 ## 0.3.0 — 2026-12-02
 
@@ -39,7 +50,7 @@ L0–L3 四层记忆，第一步：索引与分层注入。
 
 前缀候选改成生成式。
 
-- 三次热载占满 `api / v2 / v3`，新实例无处挂；改成 `/fish-memory/api` + `v2…v16` 共 16 格，
+- 三次热载占满 `api / v2 / v3`，新实例无处挂；改成 `/whalesong/api` + `v2…v16` 共 16 格，
   注册侧与页面侧共用同一公式。每次热载往后挪一格，重启宿主从第一格重来。
 - 真机：宿主重启后落在第一格，`api=3`、`verified=true`、prompt 1494 字；旧僵尸路由随重启清空。
 - 测试仍 52 例。
@@ -67,10 +78,10 @@ L0–L3 四层记忆，第一步：索引与分层注入。
 
 清掉旧路由留下的坑，避免「注册撞名 → 静默失败」。
 
-- 接口前缀改成**候选表**：`/fish-memory/api` → `/v2/api` → `/v3/api`。
+- 接口前缀改成**候选表**：`/whalesong/api` → `/v2/api` → `/v3/api`。
   注册侧依次试、撞名就换下一个；页面侧按同一张表探测，响应带 `api: 3` 才认。
 - 路由注册放进 `ctx.effect`，插件卸载时释放；以后热载不会再留僵尸路由。
-- profile 的 `fish-memory` 配置块删掉废案键（`archiveRoot` 指向已删的 `<数据目录>/JI_YI`、
+- profile 的 `whalesong` 配置块删掉废案键（`archiveRoot` 指向已删的 `<数据目录>/JI_YI`、
   `agentsFile`、`fishSourceFile`、审计/话题/循环等），只留本版六项。
 - 测试 50 → **51**（新增「前缀被占时自动换下一个」）。
 - 真机：老实例占着 api / v2，新实例注册到 v3 并带 `api:3`。
@@ -79,28 +90,28 @@ L0–L3 四层记忆，第一步：索引与分层注入。
 
 页面底部加「提示段预览」：原样显示**下一轮**会注入 `systemPrompt` 的文本。
 
-- 新增 `GET /fish-memory/v2/api/prompt` → `engine.promptInfo()`：
+- 新增 `GET /whalesong/v2/api/prompt` → `engine.promptInfo()`：
   `text / budget / length / lines / verified / emptyReason`。
 - 页面底部卡片显示原文（等宽、可滚动）、字数 / 预算 / 行数、复制按钮；
   空的时候分开说：`not-built`（没建卡）、`chain-broken`（链断）、`empty`。
 - 文案写死一句：**本轮已经发出去的回溯不了，重建后才变**。
 - 新增 `host.js` 入口外壳（`export * from './index.js?rev=N'`）：宿主热载不换 ESM 模块，
   改 Host 代码要升 rev；`index.js` 也用 `?rev=N` 导入 engine / api。
-- 接口前缀换成 `/fish-memory/v2/api`：老实例没释放，`/fish-memory/api` 也被占，撞名会抛。
+- 接口前缀换成 `/whalesong/v2/api`：老实例没释放，`/whalesong/api` 也被占，撞名会抛。
 - 测试 47 → **50 例**（`api.test.mjs` +2、`engine.test.mjs` +1）。
-- 真机：`/fish-memory/v2/api/prompt` → 200，1494 字 / 27 行 / 预算 6000。
+- 真机：`/whalesong/v2/api/prompt` → 200，1494 字 / 27 行 / 预算 6000。
 
 ## 0.1.1 — 2026-12-02
 
-把 0.1.0 已经有的东西显示出来：**设置 → 鱼的记忆** 一页。
+把 0.1.0 已经有的东西显示出来：**设置 → 鲸歌 · 记忆** 一页。
 
 - 新增 `client.js`（浏览器半侧，手写 `__ModuleLoader__` bundle）：一页看完
   三卡状态（版本 / hash / 封条 / 校验）、记忆卡四段、人格卡四段、性格卡四段、
   数据源清单、工具与边界。
-- 新增 `lib/api.js` + `GET/POST /fish-memory/v2/api/*` 三条接口：
+- 新增 `lib/api.js` + `GET/POST /whalesong/v2/api/*` 三条接口：
   `GET /status`、`GET /cards`、`POST /build`（同源校验，build 对已建卡返回 409）。
 - 页面两个操作：刷新、建卡 / 重建（force，二次确认）。
-- 注意：前缀用 `/fish-memory/v2/api`，不用 `/fish/api`——旧版插件在宿主里留了一条
+- 注意：前缀用 `/whalesong/v2/api`，不用 `/fish/api`——旧版插件在宿主里留了一条
   没释放的同名前缀路由，重名注册会被宿主拒掉（duplicate (kind,path) throws）。
 - 测试 37 → **47 例**（新增 `api.test.mjs` 6 例、`client.test.mjs` 4 例）。
 

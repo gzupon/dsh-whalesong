@@ -61,7 +61,7 @@ test('recover：上回写到一半，载入时按 pending 补齐 versions / head
       payload: { section: 'memory', longTerm: [], recovered: true },
     })
     const intent = {
-      schema: 'dsh-fish-memory/pending@1',
+      schema: 'dsh-whalesong/pending@1',
       at: new Date(NOW).toISOString(),
       chains: { ...chains, memory: [...chains.memory, v2] },
       state: { ...state, builtAt: '2026-12-02T00:00:00.000Z', versions: { memory: 2, persona: 1, character: 1 } },
@@ -180,7 +180,7 @@ test('promptText：注入三卡要点与最近事件，没建卡时为空', () =
     assert.equal(env.engine.promptText(), '')
     env.engine.build()
     const text = env.engine.promptText()
-    assert.ok(text.includes('【DSH-FISH-MEMORY · 封存核心】'))
+    assert.ok(text.includes('【DSH-WHALESONG · 封存核心】'))
     assert.ok(text.includes('我是：21 岁，大学生'))
     assert.ok(text.includes('我的性子：'))
     assert.ok(text.includes('L1 · 钉住的事实'))
@@ -241,6 +241,28 @@ test('权重：阈值只挡不删；access 坏了也能用', () => {
     const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
     assert.equal(fresh.status().weights.hits, 0)
     assert.equal(fresh.recall({ query: '岚岚' }).ok, true)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('旧 access schema 仍认，并在写回时升级', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    fs.writeFileSync(
+      path.join(env.stateDir, 'access.json'),
+      JSON.stringify({
+        schema: 'dsh-fish-memory/access@1',
+        items: { 'ident:summary': { hits: 3, first: '2026-12-01T00:00:00.000Z', last: '2026-12-01T00:00:00.000Z' } },
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      }),
+      'utf8',
+    )
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    assert.ok(fresh.status().weights.hits >= 3)
+    fresh.recall({ query: '岚岚' })
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.stateDir, 'access.json'), 'utf8')).schema, 'dsh-whalesong/access@1')
   } finally {
     teardown(env)
   }

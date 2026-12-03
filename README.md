@@ -1,4 +1,4 @@
-# DSH-FISH-MEMORY · 鱼的记忆
+# 鲸歌 · DSH-WHALESONG
 
 读大肥鱼（`dsh-fish`）的数据，建三张卡，封存，注入。
 
@@ -18,9 +18,11 @@
 
 零依赖、不联网、不 spawn；对 `dsh-fish` 的状态目录**只读**。
 
+> 0.4.0 起由 `dsh-fish-memory` 改名为 **鲸歌 · `dsh-whalesong`**；旧数据目录 `~/.dsh/fish-memory` 已迁移到 `~/.dsh/whalesong`，旧目录留作备份。
+
 ## 安装
 
-包名 `dsh-fish-memory`，作为 bundle 装进 profile：
+包名 `dsh-whalesong`，作为 bundle 装进 profile：
 
 ```
 plugin_manager install_bundle  →  <插件目录>
@@ -64,7 +66,7 @@ plugin_manager install_bundle  →  <插件目录>
 
 ## 页面
 
-设置 → **鱼的记忆**（order 49）：顶部一条注意力条（未建卡 / 链断 / 提示段为空 / 正常），
+设置 → **鲸歌 · 记忆**（order 49）：顶部一条注意力条（未建卡 / 链断 / 提示段为空 / 正常），
 下面三卡状态（版本 / hash / 封条 / 校验）、记忆卡四段、人格卡四段、性格卡四段；
 数据源、工具与边界的细节折在「总览 · 数据源 · 工具与边界」里，默认收起。
 
@@ -72,7 +74,7 @@ plugin_manager install_bundle  →  <插件目录>
 页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
 带复制按钮——卡片到底怎么影响说话，看这一段最直接。
 
-数据来自同源接口。前缀是一张候选表（`/fish-memory/api` → `/v2/api` → `/v3/api`）：
+数据来自同源接口。前缀是一张候选表（`/whalesong/api` → `/v2/api` → `/v3/api`）：
 注册侧撞名自动换下一个，页面侧按同一张表探测，响应里 `api` 字段对得上才用。
 
 ```
@@ -101,7 +103,7 @@ POST <prefix>/build   { "force": false }
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `stateDir` | `''` | 留空 = `$DSH_HOME/fish-memory` |
+| `stateDir` | `''` | 留空 = `$DSH_HOME/whalesong` |
 | `fishDir` | `''` | dsh-fish 状态目录（本机在 profile 配） |
 | `maxEvents` | `500` | 进卡的事件上限 |
 | `injectMaxChars` | `6000` | 提示段预算 |

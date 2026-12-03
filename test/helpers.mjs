@@ -48,7 +48,7 @@ export const PEOPLE_MD = [
   '- 第一次见到：12 月 1 日',
 ].join('\n')
 
-export function tempDir(prefix = 'fish-memory-') {
+export function tempDir(prefix = 'whalesong-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
 }
 

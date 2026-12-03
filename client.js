@@ -1,19 +1,19 @@
 /**
- * DSH-FISH-MEMORY · 浏览器半侧（手写 __ModuleLoader__ bundle，不需要构建）
+ * DSH-WHALESONG · 浏览器半侧（手写 __ModuleLoader__ bundle，不需要构建）
  *
- * 一页：设置 → 鱼的记忆（settings.section, order 49）。
+ * 一页：设置 → 鲸歌 · 记忆（settings.section, order 49）。
  * 只展示 0.1.0 现在有的东西：
  *   三卡状态（版本 / hash / 封条 / 校验）
  *   记忆卡四段、人格卡四段、性格卡四段
  *   数据源清单、工具说明
- * 操作只有两个：刷新、建卡 / 重建（POST /fish-memory/api/build）。
+ * 操作只有两个：刷新、建卡 / 重建（POST /whalesong/api/build）。
  *
  * 纪律：
  *   1) 服务端字段一律过 obj()/arr()/num()/str()，缺字段退回占位，不直接点深属性。
  *   2) 页面外包一层错误边界，渲染抛错显示提示，不白屏。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-fish-memory',
+  id: 'dsh-whalesong',
   factory: function (require) {
     var module = { exports: {} }
 
@@ -25,8 +25,8 @@ window.__ModuleLoader__.load({
     var API_REV = 3
 
     // 与 Host 侧同一张表：第一格是干净前缀，之后每次重载往后挪一格。
-    var API_CANDIDATES = ['/fish-memory/api']
-    for (var apiIndex = 2; apiIndex <= 64; apiIndex += 1) API_CANDIDATES.push('/fish-memory/v' + apiIndex + '/api')
+    var API_CANDIDATES = ['/whalesong/api']
+    for (var apiIndex = 2; apiIndex <= 64; apiIndex += 1) API_CANDIDATES.push('/whalesong/v' + apiIndex + '/api')
 
     // =====================================================================
     // 0. 取值防御
@@ -226,7 +226,7 @@ window.__ModuleLoader__.load({
           index += 1
           return fetchJson(base + '/status').then(
             function (body) {
-              if (body && body.api === API_REV && body.schema === 'dsh-fish-memory/status@2') return { base: base, status: body }
+              if (body && body.api === API_REV && body.schema === 'dsh-whalesong/status@2') return { base: base, status: body }
               return next()
             },
             function () {
@@ -299,8 +299,8 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'fm-title-wrap' },
-          h('h2', { className: 'fm-title' }, '鱼的记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-FISH-MEMORY · v0.3.0 · 读 dsh-fish → 三卡 → 封存'),
+          h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.4.0 · 读 dsh-fish → 三卡 → 封存'),
         ),
         h(
           'div',
@@ -314,7 +314,7 @@ window.__ModuleLoader__.load({
       )
 
       if (state.error) {
-        return h('div', { className: 'fm-page' }, header, h(Note, { tone: 'err' }, '接口读不到：' + state.error + '（Host 侧没注册 /fish-memory/api？）'))
+        return h('div', { className: 'fm-page' }, header, h(Note, { tone: 'err' }, '接口读不到：' + state.error + '（Host 侧没注册 /whalesong/api？）'))
       }
       if (!status) {
         return h('div', { className: 'fm-page' }, header, h(Note, null, '正在读…'))
@@ -716,7 +716,7 @@ window.__ModuleLoader__.load({
     // 5. 样式与注册
     // =====================================================================
 
-    var STYLE_ID = 'dsh-fish-memory-page-style'
+    var STYLE_ID = 'dsh-whalesong-page-style'
     var CSS = [
       '.fm-page{display:flex;flex-direction:column;gap:14px;padding:4px 2px 28px;color:var(--dsw-alias-label-primary,#1f2328)}',
       '.fm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}',
@@ -810,16 +810,16 @@ window.__ModuleLoader__.load({
         return function () {
           if (style.parentNode) style.parentNode.removeChild(style)
         }
-      }, 'dsh-fish-memory: page styles')
+      }, 'dsh-whalesong: page styles')
 
       ctx.slots.inject('settings.section', function () {
         var section = ctx.slots.register(
           {
             name: 'settings.section',
-            id: 'fish-memory',
+            id: 'whalesong',
             order: 49,
             label: function () {
-              return '鱼的记忆'
+              return '鲸歌 · 记忆'
             },
           },
           function () {
@@ -833,7 +833,7 @@ window.__ModuleLoader__.load({
     }
 
     module.exports = {
-      name: 'fish-memory-page',
+      name: 'whalesong-page',
       inject: ['slots'],
       apply: apply,
     }

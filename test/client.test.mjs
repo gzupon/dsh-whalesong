@@ -13,9 +13,9 @@ test('client.js：是一个合法的浏览器 bundle（语法可解析）', () =
 
 test('client.js：注册模块 id 与页面槽位', () => {
   assert.ok(source.includes('__ModuleLoader__.load('))
-  assert.ok(source.includes("id: 'dsh-fish-memory'"))
+  assert.ok(source.includes("id: 'dsh-whalesong'"))
   assert.ok(source.includes("ctx.slots.inject('settings.section'"))
-  assert.ok(source.includes("id: 'fish-memory'"))
+  assert.ok(source.includes("id: 'whalesong'"))
   assert.ok(source.includes('order: 49'))
   assert.ok(source.includes("module.exports = {"))
   assert.ok(source.includes("inject: ['slots']"))
@@ -23,7 +23,7 @@ test('client.js：注册模块 id 与页面槽位', () => {
 
 test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes('API_CANDIDATES'))
-  assert.ok(source.includes("'/fish-memory/api'"))
+  assert.ok(source.includes("'/whalesong/api'"))
   assert.ok(source.includes('api === API_REV'))
   assert.ok(source.includes("'/status'"))
   assert.ok(source.includes("'/prompt'"))

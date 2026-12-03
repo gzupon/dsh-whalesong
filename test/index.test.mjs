@@ -25,7 +25,7 @@ test('apply：注册四个工具 + 一个提示段', () => {
     const names = ctx.toolsList().map((tool) => tool.name).sort()
     assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify'])
     const section = ctx.sectionDef()
-    assert.equal(section.name, 'fish-memory')
+    assert.equal(section.name, 'whalesong')
     assert.equal(section.order, 20)
     assert.equal(section.interpolate, false)
     assert.equal(typeof section.text, 'function')
@@ -60,7 +60,7 @@ test('apply：工具能跑通「建卡 → 状态 → 校验 → 检索」，提
     const recall = tool('fish_recall').execute({ query: '岚岚' })
     assert.ok(recall.total > 0)
 
-    assert.ok(ctx.sectionDef().text().includes('DSH-FISH-MEMORY'))
+    assert.ok(ctx.sectionDef().text().includes('DSH-WHALESONG'))
   } finally {
     removeDir(fishRoot)
     removeDir(stateDir)
