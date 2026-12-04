@@ -102,3 +102,18 @@ test('normalizeRecord：缺字段补默认，但显式 unknown 不冒充用户�
   const unknown = normalizeRecord({ id: 'y', text: 't', origin: { kind: 'unknown' } })
   assert.equal(unknown.origin.kind, 'unknown')
 })
+
+test('normalizeRecord：v13 旧证据种类按白名单重推，不原样放过', () => {
+  const old = {
+    id: 'old',
+    text: '旧日记',
+    source: 'diary',
+    at: '2026-12-01T00:00:00Z',
+    origin: { kind: 'assistant_event' },
+    evidence: [{ sourceId: 'diary', kind: 'material' }],
+    confidence: 0.9,
+  }
+  const normalized = normalizeRecord(old)
+  assert.equal(normalized.evidence[0].kind, 'model_inference')
+  assert.equal(normalized.confidence, 0.4)
+})
