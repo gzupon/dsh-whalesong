@@ -61,6 +61,20 @@ test('buildFittedPlan：identity 候选放不下 → failed，不静默丢硬边
   assert.equal(result.validation.status, 'failed')
 })
 
+test('buildFittedPlan：默认回退口径带 +8；estimator 抛错返回 failed', () => {
+  const budget = budgetPlan(1000)
+  const ok = buildFittedPlan({ budget, candidates: { identity: [{ id: 'i1', text: 'I'.repeat(100) }] } })
+  assert.equal(ok.ok, true)
+  assert.equal(ok.estimator.kind, 'fallback_estimated')
+  assert.ok(ok.measuredTokens >= 8)
+
+  const broken = { kind: 'host_estimate', exact: false, estimate: () => { throw new Error('boom') } }
+  const failed = buildFittedPlan({ budget, candidates: { identity: [{ id: 'i1', text: 'x' }] }, estimator: broken })
+  assert.equal(failed.ok, false)
+  assert.equal(failed.reason, 'estimator_failed')
+  assert.equal(failed.validation.status, 'failed')
+})
+
 test('buildFittedPlan：精确 estimator 时校验为 passed', () => {
   const estimator = { kind: 'tokenizer_exact', exact: true, estimate: (text) => String(text).length }
   const budget = budgetPlan(1000)
