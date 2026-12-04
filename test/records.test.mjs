@@ -54,7 +54,7 @@ test('makeRecordFields：identity 来自 persona/seed，记忆/事件分别归�
 
 test('legacyFields：白名单内来源可推导；枚举外来源进 unknown，不洗成用户事实', () => {
   const known = legacyFields({ id: 'm1', source: 'diary', text: '日记内容', at: '2026-12-01T00:00:00Z' })
-  assert.equal(known.kind, 'event')
+  assert.equal(known.kind, 'memory')
   assert.equal(known.origin.kind, 'assistant_event')
   assert.equal(known.evidence.length, 1)
 

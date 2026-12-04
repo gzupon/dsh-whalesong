@@ -87,3 +87,15 @@ test('buildFittedPlan：精确 estimator 时校验为 passed', () => {
   assert.equal(result.ok, true)
   assert.equal(result.validation.status, 'passed')
 })
+
+
+test('buildFittedPlan：hardBoundary 未全入选 → failed', () => {
+  const estimator = { kind: 'fallback_estimated', exact: false, estimate: (text) => String(text).length }
+  const result = buildFittedPlan({
+    budget: budgetPlan(1000),
+    candidates: { identity: [{ id: 'hard', text: 'H'.repeat(300), hardBoundary: true }, { id: 'soft', text: 'S'.repeat(50) }] },
+    estimator,
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.validation.checks.includes('hard_boundary_missing'), true)
+})
