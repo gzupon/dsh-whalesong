@@ -6,9 +6,9 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=26'
-import { detectEstimator } from './lib/estimator.js?rev=26'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=26'
+import { FishMemory } from './lib/engine.js?rev=28'
+import { detectEstimator } from './lib/estimator.js?rev=28'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=28'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -58,7 +58,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -135,7 +135,22 @@ export function apply(ctx, config = {}) {
     execute: (args) => engineFor().recall({ query: String(args?.query ?? ''), limit: Number(args?.limit ?? 6) }),
   })
 
-  // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /
+  
+tool({
+  name: 'memory_recall',
+  description: 'Recall one memory or event by id (mem_… / evt_… or the card id). Returns original text, evidence, origin pointer and scope; missing or unauthorized ids all return not_found. Read-only.',
+  parameters: {
+    type: 'object',
+    properties: {
+      id: { type: 'string', description: 'Memory id (mem_…) or event id (evt_…).' },
+    },
+    required: ['id'],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => engineFor().recallById(String(args?.id ?? '')),
+})
+
+// 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /
   // read_fish / revise / verbatim）：注册时没接销毁器，进程里清不掉。用 restrict
   // 把它们从可见工具集里挡掉；每个名字单独挡，某个不认识时不会连累其它。
   function pruneStaleFishTools() {

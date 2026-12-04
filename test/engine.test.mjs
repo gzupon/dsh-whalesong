@@ -216,6 +216,28 @@ test('promptText：注入三卡要点与最近事件，没建卡时为空', () =
   }
 })
 
+test('recallById：按 id 回查原文，越权/不存在统一 not_found', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const cards = env.engine.readCards()
+    const memory = cards.memory.payload.longTerm[0]
+    const event = cards.memory.payload.events[0]
+    const hit = env.engine.recallById(memory.id)
+    assert.equal(hit.ok, true)
+    assert.equal(hit.text, String(memory.text))
+    assert.equal(hit.resultOrigin, 'tool_result')
+    assert.ok(Array.isArray(hit.evidence))
+    const eventAlias = env.engine.recallById('evt_' + String(event.id).replace(/^fish:ev_/, ''))
+    assert.equal(eventAlias.ok, true)
+    assert.equal(eventAlias.id, String(event.id))
+    assert.equal(env.engine.recallById('mem_does_not_exist').reason, 'not_found')
+    assert.equal(env.engine.recallById('ident:summary').reason, 'not_found')
+  } finally {
+    teardown(env)
+  }
+})
+
 test('recall：字面命中长期记忆与事件，跨不过别的词', () => {
   const env = setup()
   try {
