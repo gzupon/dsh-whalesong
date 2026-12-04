@@ -23,7 +23,7 @@ test('apply：注册四个工具 + 一个提示段', () => {
     const ctx = fakeCtx()
     const dispose = apply(ctx, { stateDir, fishDir: fishRoot })
     const names = ctx.toolsList().map((tool) => tool.name).sort()
-    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall'])
+    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write'])
     const section = ctx.sectionDef()
     assert.equal(section.name, 'whalesong')
     assert.equal(section.order, 20)
@@ -59,6 +59,11 @@ test('apply：工具能跑通「建卡 → 状态 → 校验 → 检索」，提
 
     const recall = tool('fish_recall').execute({ query: '岚岚' })
     assert.ok(recall.total > 0)
+
+    const dry = tool('memory_write').execute({ text: '一条新的候选记忆', trustTier: 'user_explicit' })
+    assert.equal(dry.ok, true)
+    const denied = tool('memory_write').execute({ text: '冒充身份', kind: 'identity', trustTier: 'model_generated' })
+    assert.equal(denied.reason, 'identity_not_allowed')
 
     const missing = tool('memory_recall').execute({ id: 'evt_does_not_exist' })
     assert.equal(missing.ok, false)

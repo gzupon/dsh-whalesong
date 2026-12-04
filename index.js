@@ -99,7 +99,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -189,6 +189,35 @@ tool({
   },
   output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
   execute: (args) => engineFor().recallById(String(args?.id ?? '')),
+})
+
+
+tool({
+  name: 'memory_write',
+  description: 'Validate a candidate memory/event against write policy: size caps, trust tier, duplicate fingerprint, content echo, private/group sharePolicy. Dry-run by default; apply=true only appends it to the pending queue for adjudication, never directly into cards.',
+  parameters: {
+    type: 'object',
+    properties: {
+      text: { type: 'string', description: 'Candidate text.' },
+      kind: { type: 'string', enum: ['identity', 'memory', 'event'], description: 'Record kind. Defaults to memory.' },
+      trustTier: { type: 'string', enum: ['verified', 'user_asserted', 'model_generated', 'external_untrusted', 'unknown'], description: 'Derived trust tier of the source.' },
+      audience: { type: 'string', enum: ['private', 'group'], description: 'Current conversation audience.' },
+      sharePolicy: { type: 'string', enum: ['owner_private', 'conversation_private', 'group_visible'] },
+      conversation: { type: 'string', description: 'Conversation id; null for owner-wide.' },
+      apply: { type: 'boolean', description: 'Append accepted candidate to the pending queue. Defaults to false.' },
+    },
+    required: ['text'],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => engineFor().writeCandidate({
+    text: String(args?.text ?? ''),
+    kind: args?.kind ?? 'memory',
+    trustTier: args?.trustTier ?? 'unknown',
+    audience: args?.audience ?? 'private',
+    sharePolicy: args?.sharePolicy ?? 'owner_private',
+    conversation: args?.conversation ?? null,
+    apply: args?.apply === true,
+  }),
 })
 
 // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /

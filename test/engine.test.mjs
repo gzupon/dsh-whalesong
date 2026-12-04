@@ -406,3 +406,23 @@ test('PromptPlan：任务文本进 relevant，宿主窗口进 B_eff；任务变�
     teardown(env)
   }
 })
+
+
+test('writeCandidate：默认只校验；apply 只写 pending 队列', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const dry = env.engine.writeCandidate({ text: '新的候选记忆', trustTier: 'user_explicit' })
+    assert.equal(dry.ok, true)
+    const applied = env.engine.writeCandidate({ text: '新的候选记忆二', trustTier: 'user_explicit', apply: true })
+    assert.equal(applied.ok, true)
+    assert.equal(applied.pending.status, 'candidate')
+    const file = path.join(env.stateDir, 'pending', 'pending.jsonl')
+    assert.equal(fs.existsSync(file), true)
+    assert.ok(fs.readFileSync(file, 'utf8').includes('新的候选记忆二'))
+    const denied = env.engine.writeCandidate({ text: '冒充身份', kind: 'identity', trustTier: 'model_generated' })
+    assert.equal(denied.reason, 'identity_not_allowed')
+  } finally {
+    teardown(env)
+  }
+})
