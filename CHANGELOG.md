@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.9.0 — 2026-12-04
+
+Token 计量与整串复测（设计第 3 步）。
+
+- 新增 `lib/estimator.js`：host_estimate 探测、fallback_estimated、四口径标签。
+- `buildFittedPlan`：整串复测 + index→recent→relevant→identity 丢弃循环；identity 放不下即 failed。
+- `fish_status.estimator` 显示实际口径。
+- 测试 84 → **89**。
+
 ## 0.8.1 — 2026-12-04
 
 - 旧卡 `evidence.kind=material/event` 不在 v2 枚举内，归一化时按来源白名单重推，并同步重推 confidence。

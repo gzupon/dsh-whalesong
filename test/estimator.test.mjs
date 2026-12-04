@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { budgetPlan, buildFittedPlan, promptText } from '../lib/plan.js'
+import { detectEstimator, estimatorMeta, fallbackEstimator, hostEstimator } from '../lib/estimator.js'
+
+test('fallbackEstimator：UTF-8 字节 ×1.10 + 8/消息边界', () => {
+  const estimator = fallbackEstimator()
+  assert.equal(estimator.estimate('abc'), 12) // 3×1.1→4，+8
+  assert.equal(estimator.estimate(''), 8)
+  assert.equal(estimator.estimate('鲸'), 12) // 3 bytes→4，+8
+  assert.equal(estimator.kind, 'fallback_estimated')
+  assert.equal(estimator.exact, false)
+})
+
+test('hostEstimator：用宿主 estimateMessage；探测失败回退', () => {
+  const meter = { estimateMessage: (message) => String(message.content[0].text).length * 2 }
+  const host = hostEstimator(meter)
+  assert.equal(host.estimate('abc'), 6)
+  assert.equal(detectEstimator({ tokenMeter: meter }).kind, 'host_estimate')
+
+  const broken = { estimateMessage: () => { throw new Error('nope') } }
+  assert.equal(detectEstimator({ tokenMeter: broken }).kind, 'fallback_estimated')
+  assert.equal(detectEstimator({}).kind, 'fallback_estimated')
+  assert.equal(estimatorMeta(host).unit, 'estimated_tokens')
+})
+
+test('buildFittedPlan：整串复测超预算，按 index → recent → relevant → identity 丢完整记录', () => {
+  const estimator = { kind: 'fallback_estimated', exact: false, estimate: (text) => String(text).length }
+  const budget = budgetPlan(1000)
+  const candidates = {
+    identity: [{ id: 'i1', text: 'I'.repeat(220) }],
+    relevant: [
+      { id: 'r1', text: 'R'.repeat(190) },
+      { id: 'r2', text: 'R'.repeat(190) },
+    ],
+    recent: [
+      { id: 'e1', text: 'E'.repeat(100) },
+      { id: 'e2', text: 'E'.repeat(100) },
+    ],
+    index: [{ id: 'x1', text: 'X'.repeat(100) }],
+  }
+  const result = buildFittedPlan({ budget, candidates, estimator })
+  assert.equal(result.ok, true)
+  assert.equal(result.validation.status, 'warning')
+  assert.ok(result.measuredTokens <= result.allowedTokens)
+  assert.deepEqual(result.dropped.map((row) => row.layer), ['index'])
+  assert.equal(promptText(result.plan).length > 0, true)
+})
+
+test('buildFittedPlan：identity 候选放不下 → failed，不静默丢硬边界', () => {
+  const estimator = { kind: 'fallback_estimated', exact: false, estimate: (text) => String(text).length }
+  const budget = budgetPlan(1000)
+  const result = buildFittedPlan({
+    budget,
+    candidates: { identity: [{ id: 'big', text: 'I'.repeat(400) }] },
+    estimator,
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'host_budget_insufficient')
+  assert.equal(result.validation.status, 'failed')
+})
+
+test('buildFittedPlan：精确 estimator 时校验为 passed', () => {
+  const estimator = { kind: 'tokenizer_exact', exact: true, estimate: (text) => String(text).length }
+  const budget = budgetPlan(1000)
+  const result = buildFittedPlan({
+    budget,
+    candidates: { identity: [{ id: 'i1', text: 'I'.repeat(100) }] },
+    estimator,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.validation.status, 'passed')
+})

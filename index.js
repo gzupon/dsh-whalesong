@@ -6,8 +6,9 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=20'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=20'
+import { FishMemory } from './lib/engine.js?rev=21'
+import { detectEstimator } from './lib/estimator.js?rev=21'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=21'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -15,11 +16,24 @@ export const inject = ['tools', 'systemPrompt']
 export function apply(ctx, config = {}) {
   const stateDir = String(config.stateDir ?? '').trim() || defaultStateDir()
   const engines = new Map()
+  let estimator = null
+  const estimatorFor = () => {
+    if (!estimator) {
+      let tokenMeter = null
+      try {
+        tokenMeter = ctx.get?.('tokenMeter') ?? null
+      } catch {
+        tokenMeter = null
+      }
+      estimator = detectEstimator({ tokenMeter, safetyFactor: 1.1, messageBoundaries: 1 })
+    }
+    return estimator
+  }
 
   function engineFor() {
     const key = `${stateDir}::${String(config.fishDir ?? '')}`
     if (!engines.has(key)) {
-      const engine = new FishMemory({ stateDir, config })
+      const engine = new FishMemory({ stateDir, config, estimator: estimatorFor() })
       engine.load()
       engines.set(key, engine)
     }
