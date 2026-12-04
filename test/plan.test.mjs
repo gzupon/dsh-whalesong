@@ -103,15 +103,15 @@ test('composePlan + promptText：固定顺序、跳过 reserve 与空层、字�
   assert.equal(text.includes('预留'), false)
 })
 
-test('promptText：只认 layers，不读其余字段', () => {
+test('promptText：只认常量层序与表头，不读数组顺序/header', () => {
   const plan = {
     layers: [
       { id: 'reserve', header: '', text: '不该出现' },
-      { id: 'recent', header: '近期事件', text: '一条' },
-      { id: 'identity', header: '身份/价值核心', text: '两条' },
+      { id: 'recent', header: '假表头', text: '一条' },
+      { id: 'identity', header: '另一个假表头', text: '两条' },
     ],
   }
-  assert.equal(promptText(plan), '近期事件\n一条\n\n身份/价值核心\n两条')
+  assert.equal(promptText(plan), '身份/价值核心\n两条\n\n近期事件\n一条')
   assert.equal(promptText({ layers: [] }), '')
 })
 

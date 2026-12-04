@@ -201,10 +201,8 @@ test('promptText：注入三卡要点与最近事件，没建卡时为空', () =
     assert.ok(text.includes('【DSH-WHALESONG · 记忆核心】'))
     assert.ok(text.includes('我是：21 岁，大学生'))
     assert.ok(text.includes('我的性子：'))
-    assert.ok(text.includes('L1 · 钉住的事实'))
-    assert.ok(text.includes('L0 · 索引'))
-    assert.ok(text.includes('L2 · 近期（dsh-fish'))
-    assert.ok(text.includes('L3 档案'))
+    assert.ok(text.includes('身份/价值核心'))
+    assert.ok(text.includes('近期事件') || text.includes('索引线索'))
     assert.ok(text.length < 4000)
     // 索引是派生文件，build 后应落盘；status 回显四层
     assert.equal(fs.existsSync(path.join(env.stateDir, 'index.json')), true)
@@ -286,6 +284,57 @@ test('旧 access schema 仍认，并在写回时升级', () => {
   }
 })
 
+test('PromptPlan：注入与预览同一份、冻结，重建后 planId/revision 变化', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const first = env.engine.promptInfo()
+    const plan = env.engine.currentPlan()
+    assert.ok(first.plan)
+    assert.equal(first.plan.status !== 'failed', true)
+    assert.equal(Object.isFrozen(plan), true)
+    assert.match(plan.planId, /^sha256:[a-f0-9]{64}$/)
+    assert.equal(plan.planId, first.plan.planId)
+    assert.equal(first.text, env.engine.promptText())
+    assert.equal(env.engine.promptInfo().plan.planId, first.plan.planId)
+
+    env.engine.build({ force: true })
+    const second = env.engine.promptInfo()
+    const secondPlan = env.engine.currentPlan()
+    assert.notEqual(secondPlan.planId, plan.planId)
+    assert.notEqual(second.plan.planId, first.plan.planId)
+    assert.ok(second.plan.storeRevision > first.plan.storeRevision)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('PromptPlan：过期后重建；estimator 失败时清空注入并报原因', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    let clock = NOW
+    const timed = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => clock })
+    const first = timed.promptInfo()
+    clock = Date.parse(first.plan.expiresAt) + 1
+    const second = timed.promptInfo()
+    assert.notEqual(second.plan.planId, first.plan.planId)
+
+    const broken = new FishMemory({
+      stateDir: env.stateDir,
+      config: { fishDir: env.fishRoot },
+      now: () => clock,
+      estimator: { kind: 'host_estimate', exact: false, estimate: () => { throw new Error('boom') } },
+    })
+    const info = broken.promptInfo()
+    assert.equal(info.emptyReason, 'estimator_failed')
+    assert.equal(info.text, '')
+    assert.equal(broken.promptText(), '')
+  } finally {
+    teardown(env)
+  }
+})
+
 test('promptInfo：就是 promptText 的原文，带预算与空的原因', () => {
   const env = setup()
   try {
@@ -293,7 +342,7 @@ test('promptInfo：就是 promptText 的原文，带预算与空的原因', () =
     assert.equal(empty.text, '')
     assert.equal(empty.initialized, false)
     assert.equal(empty.emptyReason, 'not-built')
-    assert.equal(empty.budget, 6000)
+    assert.equal(empty.budget, 5500)
 
     env.engine.build()
     const info = env.engine.promptInfo()

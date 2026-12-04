@@ -310,7 +310,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.10.0 · 读 dsh-fish → 三卡 → 只读'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.12.0 · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
@@ -577,6 +577,46 @@ window.__ModuleLoader__.load({
       // 提示段预览（页面底部）
       var promptInfo = obj(state.prompt)
       var promptText = str(promptInfo && promptInfo.text)
+      var promptPlan = obj(promptInfo && promptInfo.plan)
+
+      var planLayerNames = { identity: '身份/价值', relevant: '相关', recent: '近期', index: '索引', reserve: '预留' }
+      var planStatusNames = { ready: '就绪', warning: '估算', failed: '失败' }
+      var estimatorNames = { tokenizer_exact: '精确 tokenizer', host_estimate: '宿主估算', fallback_estimated: '字节回退', server_usage: '服务端 usage' }
+
+      function planPreview() {
+        if (!promptPlan || !promptPlan.planId) return null
+        var planBudget = obj(promptPlan.budget)
+        var planEstimator = obj(promptPlan.estimator)
+        var layers = Array.isArray(promptPlan.layers) ? promptPlan.layers : []
+        var dropped = layers.reduce(function (sum, layer) { return sum + num(layer.droppedCount, 0) }, 0)
+        return h(
+          'div',
+          { className: 'fm-plan' },
+          h(
+            'div',
+            { className: 'fm-plan-head' },
+            '计划 ' + str(promptPlan.planId).slice(0, 15) + '… · ' + str(planStatusNames[str(promptPlan.status)] || promptPlan.status) + ' · ' +
+              num(planBudget.effectiveTokens, 0) + ' token · ' + str(estimatorNames[str(planEstimator.kind)] || planEstimator.kind) +
+              (dropped > 0 ? ' · 排除 ' + dropped + ' 条' : ''),
+          ),
+          h(
+            'div',
+            { className: 'fm-plan-layers' },
+            layers.map(function (layer) {
+              var allocated = Math.max(1, num(layer.allocatedTokens, 1))
+              var used = num(layer.usedTokens, 0)
+              var percent = Math.max(0, Math.min(100, Math.round((used / allocated) * 100)))
+              return h(
+                'div',
+                { className: 'fm-plan-row', key: str(layer.id) },
+                h('span', { className: 'fm-plan-name' }, str(planLayerNames[str(layer.id)] || layer.id)),
+                h('span', { className: 'fm-plan-bar' }, h('span', { className: 'fm-plan-fill', style: { width: percent + '%' } })),
+                h('span', { className: 'fm-plan-num' }, used + '/' + allocated + (num(layer.droppedCount, 0) > 0 ? ' · 丢' + num(layer.droppedCount, 0) : '')),
+              )
+            }),
+          ),
+        )
+      }
 
       function promptEmptyText() {
         var reason = promptInfo ? str(promptInfo.emptyReason) : ''
@@ -612,6 +652,7 @@ window.__ModuleLoader__.load({
           wide: true,
         },
         h(Note, null, '这是下一轮真正注入 systemPrompt.section 的原文；本轮已经发出去的回溯不了，重建后才变。'),
+        planPreview(),
         promptText
           ? h(
               'div',
@@ -779,7 +820,15 @@ window.__ModuleLoader__.load({
       '.fm-note{font-size:12.5px;line-height:1.7;color:var(--dsw-alias-label-secondary,#6b7280);margin:6px 0}',
       '.fm-note.err{color:var(--dsw-alias-state-error-primary,#b91c1c)}',
       '.fm-note.ok{color:var(--dsw-alias-state-success-primary,#15803d)}',
-      '.fm-prompt-wrap{display:flex;flex-direction:column;gap:8px}',
+      '.fm-plan{display:flex;flex-direction:column;gap:8px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:8px;padding:10px;background:var(--dsw-alias-bg-layer-2,rgba(0,0,0,.02))}',
+'.fm-plan-head{font-size:12px;color:var(--dsw-alias-text-2,#666);line-height:1.5;word-break:break-word}',
+'.fm-plan-layers{display:flex;flex-direction:column;gap:5px}',
+'.fm-plan-row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px}',
+'.fm-plan-name{color:var(--dsw-alias-text-2,#666)}',
+'.fm-plan-bar{height:6px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,#eee);overflow:hidden}',
+'.fm-plan-fill{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-brand-1,#4a7cff)}',
+'.fm-plan-num{white-space:nowrap;color:var(--dsw-alias-text-2,#666);font-variant-numeric:tabular-nums}',
+'.fm-prompt-wrap{display:flex;flex-direction:column;gap:8px}',
       '.fm-prompt{max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--dsw-alias-bg-layer-2,#f6f7f8);border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:10px;padding:12px 14px;margin:0;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.75}',
       '.fm-prompt-foot{display:flex;gap:10px;align-items:center}',
       '.fm-empty{font-size:12.5px;color:var(--dsw-alias-label-secondary,#6b7280);padding:4px 0}',

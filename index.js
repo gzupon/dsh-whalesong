@@ -6,9 +6,9 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=22'
-import { detectEstimator } from './lib/estimator.js?rev=22'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=22'
+import { FishMemory } from './lib/engine.js?rev=26'
+import { detectEstimator } from './lib/estimator.js?rev=26'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=26'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -104,7 +104,7 @@ export function apply(ctx, config = {}) {
     parameters: {
       type: 'object',
       properties: {
-        force: { type: 'boolean', description: 'Rebuild even if cards exist; appends a new sealed version.' },
+        force: { type: 'boolean', description: 'Rebuild even if cards exist; appends a new version.' },
       },
       required: [],
     },
@@ -122,7 +122,7 @@ export function apply(ctx, config = {}) {
 
   tool({
     name: 'fish_recall',
-    description: 'Search the sealed long-term memory and recent dsh-fish events by literal keywords (Chinese bigrams and ASCII words). Read-only.',
+    description: 'Search the long-term memory and recent dsh-fish events by literal keywords (Chinese bigrams and ASCII words). Read-only.',
     parameters: {
       type: 'object',
       properties: {
