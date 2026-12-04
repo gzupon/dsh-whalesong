@@ -1,4 +1,4 @@
-/**
+﻿/**
  * DSH-WHALESONG · 浏览器半侧（手写 __ModuleLoader__ bundle，不需要构建）
  *
  * 一页：设置 → 鲸歌 · 记忆（settings.section, order 49）。
@@ -310,7 +310,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.19.0 · 读 dsh-fish → 三卡 → 只读'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.20.0 · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
