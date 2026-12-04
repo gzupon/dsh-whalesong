@@ -84,18 +84,21 @@ test('eligibility：插件快照/派生/诊断/未知来源拒收，血缘也查
   assert.equal(eligibilityFilter([orphan], { now: NOW }).byReason.unknown_provenance, 1)
 })
 
-test('eligibility：没有证据 → unknown_provenance；旧卡按 source 兜底', () => {
+test('eligibility：没有证据 → unknown_provenance；旧卡按来源白名单兜底', () => {
   const noEvidence = rec({ evidence: [] })
   assert.equal(eligibilityFilter([noEvidence], { now: NOW }).byReason.unknown_provenance, 1)
   const legacy = { id: 'old', text: '旧卡', source: 'diary', at: '2026-12-01T00:00:00.000Z' }
   assert.equal(eligibilityFilter([legacy], { now: NOW }).kept.length, 1)
+  const unknown = { id: 'old-unknown', text: '来路不明的旧卡', source: 'mystery' }
+  assert.equal(eligibilityFilter([unknown], { now: NOW }).byReason.unknown_provenance, 1)
 })
 
 test('normalizeRecord：缺字段补默认，但显式 unknown 不冒充用户事实', () => {
   const normalized = normalizeRecord({ id: 'x', text: 't', source: 'seed' })
   assert.equal(normalized.status, 'active')
-  assert.equal(normalized.origin.kind, 'user_event')
+  assert.equal(normalized.origin.kind, 'human_curated')
   assert.equal(normalized.evidence.length, 1)
+  assert.equal(normalized.trustTier, 'verified')
   const unknown = normalizeRecord({ id: 'y', text: 't', origin: { kind: 'unknown' } })
   assert.equal(unknown.origin.kind, 'unknown')
 })

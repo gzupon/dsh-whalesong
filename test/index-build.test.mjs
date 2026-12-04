@@ -13,8 +13,8 @@ function fixture() {
         { id: 'mem-b', text: '喜欢海', pinned: true, at: '2026-11-01T00:00:00.000Z', field: 'preference', source: 'diary' },
       ],
       events: [
-        { id: 'e1', source: 'fish', text: '事件一' },
-        { id: 'e2', source: 'fish', text: '事件二' },
+        { id: 'fish:e1', kind: 'heard', source: 'fish', at: '2026-12-01T00:00:00.000Z', text: '事件一' },
+        { id: 'fish:e2', kind: 'heard', source: 'fish', at: '2026-12-01T00:00:00.000Z', text: '事件二' },
       ],
     },
     persona: { identity: { summary: '21 岁，大学生' }, values: [{ text: '护短' }, { text: '有主见' }] },

@@ -3,6 +3,16 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.8.0 — 2026-12-03
+
+v2 记录契约对齐（设计 v2 补丁 A）。
+
+- 记录新增 kind/title/trustTier，scope 增加 sharePolicy。
+- evidence.kind 固定枚举，confidence 由证据等级推导；diary/works/notes 与 utterance 记 model_inference。
+- 旧卡白名单收紧：未知来源进隔离，不再默认 user_event。
+- plan policyVersion 升到 memory-prompt-v2。
+- 测试 78 → **83**。
+
 ## 0.7.0 — 2026-12-03
 
 提示计划原语（设计第 2 步）。

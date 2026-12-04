@@ -61,6 +61,8 @@ plugin_manager install_bundle  →  <插件目录>
 
 - **五层预算原语**：`lib/plan.js` 固定 22/38/20/10/10 配额与原子装入（尚未接运行时注入）。
 
+- **记录契约（v2）**：每条记录带 `kind/title/status/scope/sharePolicy/evidence/confidence/trustTier`；未知来源进隔离。
+
 ## 工具
 
 | 工具 | 权限 | 说明 |
