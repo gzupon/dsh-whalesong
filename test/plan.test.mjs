@@ -132,8 +132,10 @@ test('resolveBudget：B_eff = min(B_config, H−W)，W 超 reserve / B_eff < B_m
   assert.equal(windowed.effectiveTokens, 4000)
 
   const overhead = resolveBudget({ budgetTokens: 5500, overheadTokens: 600 })
-  assert.equal(overhead.ok, false)
-  assert.equal(overhead.reason, 'host_overhead_exceeds_reserve')
+  assert.equal(overhead.ok, true)
+  const unmeasured = resolveBudget({ budgetTokens: 5500, overheadTokens: 600, overheadMeasured: false })
+  assert.equal(unmeasured.ok, false)
+  assert.equal(unmeasured.reason, 'host_overhead_exceeds_reserve')
 
   const tooSmall = resolveBudget({ budgetTokens: 1500, hostWindow: 900 })
   assert.equal(tooSmall.ok, false)

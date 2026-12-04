@@ -6,9 +6,10 @@ import { detectEstimator, estimatorMeta, fallbackEstimator, hostEstimator } from
 
 test('fallbackEstimator：UTF-8 字节 ×1.10 + 8/消息边界', () => {
   const estimator = fallbackEstimator()
-  assert.equal(estimator.estimate('abc'), 12) // 3×1.1→4，+8
-  assert.equal(estimator.estimate(''), 8)
-  assert.equal(estimator.estimate('鲸'), 12) // 3 bytes→4，+8
+  assert.equal(estimator.estimate('abc'), 4)
+  assert.equal(estimator.estimate(''), 0)
+  assert.equal(estimator.estimate('鲸'), 4)
+  assert.equal(estimator.measure('abc'), 12)
   assert.equal(estimator.kind, 'fallback_estimated')
   assert.equal(estimator.exact, false)
 })
