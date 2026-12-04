@@ -40,6 +40,47 @@ export function apply(ctx, config = {}) {
     return engines.get(key)
   }
 
+  const latestUserText = (session) => {
+    try {
+      const messages = session.deriveMessages()
+      for (let index = messages.length - 1; index >= 0; index -= 1) {
+        const message = messages[index]
+        if (message?.role !== 'user') continue
+        const text = (Array.isArray(message.content) ? message.content : [])
+          .filter((block) => block && block.type === 'text')
+          .map((block) => String(block.text ?? ''))
+          .join('\n')
+          .trim()
+        if (text) return text.slice(0, 2000)
+      }
+    } catch {
+      /* 取不到就当前任务为空 */
+    }
+    return ''
+  }
+
+  // 组装期是唯一能同时拿到 initiator/session/窗口的时机；拿不到就退回配置。
+  const runtimeForAssembly = () => {
+    try {
+      const agent = ctx.get?.('agents')?.currentInitiator?.()
+      if (!agent) return {}
+      const session = ctx.get?.('sessions')?.get?.(agent.id)
+      if (!session) return {}
+      let contextWindow = null
+      let pressureTokens = null
+      try {
+        const pressure = ctx.get?.('tokenMeter')?.contextPressure?.(session)
+        contextWindow = Number.isFinite(Number(pressure?.contextWindow)) ? Number(pressure.contextWindow) : null
+        pressureTokens = Number.isFinite(Number(pressure?.pressureTokens)) ? Number(pressure.pressureTokens) : null
+      } catch {
+        /* 没有窗口数据就按配置 */
+      }
+      return { taskText: latestUserText(session), contextWindow, pressureTokens }
+    } catch {
+      return {}
+    }
+  }
+
   // ---------------------------------------------------------------- 提示段
 
   ctx.systemPrompt?.section?.({
@@ -49,7 +90,7 @@ export function apply(ctx, config = {}) {
     interpolate: false,
     text: () => {
       try {
-        return engineFor().promptText()
+        return engineFor().promptText(runtimeForAssembly())
       } catch {
         return ''
       }

@@ -386,3 +386,23 @@ test('tokenize：中文二字切 + ASCII 整词', () => {
   assert.ok(words.includes('bv1abc'))
   assert.ok(words.includes('视频'))
 })
+
+
+test('PromptPlan：任务文本进 relevant，宿主窗口进 B_eff；任务变化换 planId', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const info = env.engine.promptInfo({ taskText: '林间', contextWindow: 4000 })
+    const relevant = info.plan.layers.find((layer) => layer.id === 'relevant')
+    assert.ok(relevant.selectedCount >= 1)
+    assert.equal(info.plan.budget.hostWindow, 4000)
+    assert.equal(info.plan.budget.effectiveTokens, 4000)
+    const first = info.plan.planId
+    assert.equal(env.engine.promptInfo().plan.planId, first)
+    const other = env.engine.promptInfo({ taskText: '今天天气不错', contextWindow: 4000 })
+    assert.notEqual(other.plan.planId, first)
+    assert.equal(other.plan.layers.find((layer) => layer.id === 'relevant').selectedCount, 0)
+  } finally {
+    teardown(env)
+  }
+})
