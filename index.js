@@ -200,7 +200,8 @@ tool({
     properties: {
       text: { type: 'string', description: 'Candidate text.' },
       kind: { type: 'string', enum: ['identity', 'memory', 'event'], description: 'Record kind. Defaults to memory.' },
-      trustTier: { type: 'string', enum: ['verified', 'user_asserted', 'model_generated', 'external_untrusted', 'unknown'], description: 'Derived trust tier of the source.' },
+      originKind: { type: 'string', enum: ['user_event', 'assistant_event', 'tool_result', 'human_curated'], description: 'Origin kind; trust tier is derived from this plus evidenceKind.' },
+      evidenceKind: { type: 'string', enum: ['user_explicit', 'user_implicit', 'tool_verified', 'human_curated', 'model_inference', 'external_source'], description: 'Evidence kind; confidence/trust are derived, never self-reported.' },
       audience: { type: 'string', enum: ['private', 'group'], description: 'Current conversation audience.' },
       sharePolicy: { type: 'string', enum: ['owner_private', 'conversation_private', 'group_visible'] },
       conversation: { type: 'string', description: 'Conversation id; null for owner-wide.' },
@@ -212,7 +213,8 @@ tool({
   execute: (args) => engineFor().writeCandidate({
     text: String(args?.text ?? ''),
     kind: args?.kind ?? 'memory',
-    trustTier: args?.trustTier ?? 'unknown',
+    originKind: args?.originKind ?? 'user_event',
+    evidenceKind: args?.evidenceKind ?? 'user_explicit',
     audience: args?.audience ?? 'private',
     sharePolicy: args?.sharePolicy ?? 'owner_private',
     conversation: args?.conversation ?? null,

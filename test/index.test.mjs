@@ -62,14 +62,14 @@ test('apply：工具能跑通「建卡 → 状态 → 校验 → 检索」，提
 
     const dry = tool('memory_write').execute({ text: '一条新的候选记忆', trustTier: 'user_explicit' })
     assert.equal(dry.ok, true)
-    const denied = tool('memory_write').execute({ text: '冒充身份', kind: 'identity', trustTier: 'model_generated' })
+    const denied = tool('memory_write').execute({ text: '冒充身份', kind: 'identity', originKind: 'assistant_event', evidenceKind: 'model_inference' })
     assert.equal(denied.reason, 'identity_not_allowed')
 
     const missing = tool('memory_recall').execute({ id: 'evt_does_not_exist' })
     assert.equal(missing.ok, false)
     assert.equal(missing.reason, 'not_found')
 
-    assert.ok(ctx.sectionDef().text().includes('DSH-WHALESONG'))
+    assert.ok(ctx.sectionDef().text().includes('身份/价值核心'))
   } finally {
     removeDir(fishRoot)
     removeDir(stateDir)

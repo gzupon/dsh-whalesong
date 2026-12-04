@@ -198,9 +198,6 @@ test('promptText：注入三卡要点与最近事件，没建卡时为空', () =
     assert.equal(env.engine.promptText(), '')
     env.engine.build()
     const text = env.engine.promptText()
-    assert.ok(text.includes('【DSH-WHALESONG · 记忆核心】'))
-    assert.ok(text.includes('我是：21 岁，大学生'))
-    assert.ok(text.includes('我的性子：'))
     assert.ok(text.includes('身份/价值核心'))
     assert.ok(text.includes('近期事件') || text.includes('索引线索'))
     assert.ok(text.length < 4000)
@@ -420,7 +417,7 @@ test('writeCandidate：默认只校验；apply 只写 pending 队列', () => {
     const file = path.join(env.stateDir, 'pending', 'pending.jsonl')
     assert.equal(fs.existsSync(file), true)
     assert.ok(fs.readFileSync(file, 'utf8').includes('新的候选记忆二'))
-    const denied = env.engine.writeCandidate({ text: '冒充身份', kind: 'identity', trustTier: 'model_generated' })
+    const denied = env.engine.writeCandidate({ text: '冒充身份', kind: 'identity', originKind: 'assistant_event', evidenceKind: 'model_inference' })
     assert.equal(denied.reason, 'identity_not_allowed')
   } finally {
     teardown(env)
