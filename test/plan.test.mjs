@@ -2,12 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  B_MIN,
   POLICY_VERSION,
+  applyLayerOverheads,
   budgetPlan,
   compareRecords,
   composePlan,
   estimateConservative,
   promptText,
+  resolveBudget,
   selectLayer,
   sortRecords,
 } from '../lib/plan.js'
@@ -116,4 +119,47 @@ test('estimateConservative：按 UTF-8 字节 ×1.10 向上取整', () => {
   assert.equal(estimateConservative('abc'), 4)
   assert.equal(estimateConservative('鲸'), 4) // 3 bytes × 1.1 = 3.3 → 4
   assert.equal(estimateConservative(''), 0)
+})
+
+
+test('resolveBudget：B_eff = min(B_config, H−W)，W 超 reserve / B_eff < B_min 两个 failed 码', () => {
+  const normal = resolveBudget({ budgetTokens: 5500 })
+  assert.equal(normal.ok, true)
+  assert.equal(normal.effectiveTokens, 5500)
+  assert.equal(normal.budget.totalTokens, 5500)
+
+  const windowed = resolveBudget({ budgetTokens: 5500, hostWindow: 4000 })
+  assert.equal(windowed.effectiveTokens, 4000)
+
+  const overhead = resolveBudget({ budgetTokens: 5500, overheadTokens: 600 })
+  assert.equal(overhead.ok, false)
+  assert.equal(overhead.reason, 'host_overhead_exceeds_reserve')
+
+  const tooSmall = resolveBudget({ budgetTokens: 1500, hostWindow: 900 })
+  assert.equal(tooSmall.ok, false)
+  assert.equal(tooSmall.reason, 'host_budget_insufficient')
+  assert.ok(tooSmall.effectiveTokens < B_MIN)
+})
+
+test('applyLayerOverheads：层头与分隔符写进每层配额', () => {
+  const estimator = { estimate: (text) => String(text).length }
+  const budget = applyLayerOverheads(budgetPlan(1000), estimator)
+  const identity = budget.layers.find((layer) => layer.id === 'identity')
+  assert.equal(identity.overheadTokens, '身份/价值核心\n'.length + 2)
+  assert.equal(budget.layers.find((layer) => layer.id === 'reserve').overheadTokens, 0)
+})
+
+test('selectLayer：开销先占配额，剩余不够就丢记录', () => {
+  const picked = selectLayer(
+    [
+      { id: 'a', text: 'aaaa' },
+      { id: 'b', text: 'bbbbbbb' },
+      { id: 'c', text: 'cc' },
+    ],
+    { allocatedTokens: 150, overheadTokens: 50, estimate: (text) => text.length * 10 },
+  )
+  assert.deepEqual(picked.selectedIds, ['a', 'c'])
+  assert.equal(picked.usedTokens, 110)
+  assert.equal(picked.remainingTokens, 40)
+  assert.deepEqual(picked.dropped, [{ id: 'b', reason: 'budget_low_priority' }])
 })

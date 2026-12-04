@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.10.0 — 2026-12-04
+
+预算口径补丁 B。
+
+- `resolveBudget`：B_config → B_eff = min(B_config, H−W)，B_min=1000；W 超 reserve / B_eff 不足 两个 failed 码。
+- `applyLayerOverheads` / `selectLayer(overheadTokens)`：层头与分隔符前移计入层配额。
+- 测试 90 → **93**。
+
 ## 0.9.1 — 2026-12-04
 
 - `buildFittedPlan` 默认 estimator 改为 fallbackEstimator（+8 边界），不再用旧的无边界估算。
