@@ -32,10 +32,15 @@ test('validateWrite：群聊只收 group_visible，私聊不收 group_visible', 
   const privateInGroup = validateWrite({ record: base, request: { audience: 'group' } })
   assert.equal(privateInGroup.reason, 'private_in_group')
   const group = validateWrite({
-    record: { ...base, scope: { ...base.scope, conversation: 'g1', sharePolicy: 'group_visible' } },
+    record: { ...base, scope: { ...base.scope, conversation: 'g1', sharePolicy: 'conversation_private' } },
     request: { audience: 'group', conversation: 'g1' },
   })
   assert.equal(group.ok, true)
+  const badConversation = validateWrite({
+    record: { ...base, scope: { ...base.scope, conversation: 'g1', sharePolicy: 'group_visible' } },
+    request: { audience: 'group', conversation: 'g1' },
+  })
+  assert.equal(badConversation.reason, 'invalid_share_policy')
   const groupInPrivate = validateWrite({
     record: { ...base, scope: { ...base.scope, sharePolicy: 'group_visible' } },
     request: { audience: 'private' },
