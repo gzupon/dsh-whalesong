@@ -27,11 +27,19 @@ test('eligibility：active 且有证据 → 通过', () => {
   assert.equal(result.excluded.length, 0)
 })
 
-test('eligibility：scope 不匹配 → scope_mismatch；通配不算', () => {
-  const scope = { profile: 'work', conversation: null, owner: null }
-  assert.equal(eligibilityFilter([rec()], { now: NOW, scope }).byReason.scope_mismatch, 1)
-  const open = rec({ scope: { profile: null, conversation: null, owner: null } })
-  assert.equal(eligibilityFilter([open], { now: NOW, scope }).kept.length, 1)
+test('eligibility：scope/sharePolicy 强制；null 不是通配', () => {
+  const request = { profile: 'default', owner: 'main', conversation: null, audience: 'private' }
+  assert.equal(eligibilityFilter([rec()], { now: NOW, scope: { ...request, profile: 'work' } }).byReason.scope_mismatch, 1)
+  const nullProfile = rec({ scope: { profile: null, conversation: null, owner: null } })
+  assert.equal(eligibilityFilter([nullProfile], { now: NOW, scope: { ...request, profile: 'work' } }).byReason.scope_mismatch, 1)
+
+  const groupPrivate = rec({ scope: { profile: 'default', owner: 'main', conversation: null, sharePolicy: 'owner_private' } })
+  assert.equal(eligibilityFilter([groupPrivate], { now: NOW, scope: { ...request, audience: 'group' } }).byReason.scope_mismatch, 1)
+  const groupShared = rec({ scope: { profile: 'default', owner: 'main', conversation: null, sharePolicy: 'group_visible' } })
+  assert.equal(eligibilityFilter([groupShared], { now: NOW, scope: { ...request, audience: 'group' } }).kept.length, 1)
+  const conversationLevel = rec({ scope: { profile: 'default', owner: 'main', conversation: 'c1', sharePolicy: 'conversation_private' } })
+  assert.equal(eligibilityFilter([conversationLevel], { now: NOW, scope: request }).byReason.scope_mismatch, 1)
+  assert.equal(eligibilityFilter([conversationLevel], { now: NOW, scope: { ...request, conversation: 'c1' } }).kept.length, 1)
 })
 
 test('eligibility：撤回 / 替代 / 过期 / 过时 / 争议 都是硬淘汰', () => {
