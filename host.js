@@ -10,4 +10,4 @@
  * 规矩：**改完 index.js（或它 import 的 lib）就把 rev 加一**，然后让插件重载。
  * 只改 client.js 不用动这里——那是浏览器侧，刷新页面即可。
  */
-export * from './index.js?rev=44'
+export * from './index.js?rev=45'
