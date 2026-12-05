@@ -31,6 +31,8 @@
         hostOverheadTokens: 0
         # 写端点凭据：留空 = 只认同源；配了之后浏览器同源或 Bearer 才行
         apiToken: ''
+        # 把宿主 tokenizer 口径注册到这些 modelId 上（未知 model 回退并标 unknown_estimator）
+        estimatorModels: []
         # 出境总闸：默认关；开启后仍受 sharePolicy 白名单约束
         egressOptIn: false
         # principal→timeline 映射：跨会话共享只靠它，不靠目录或会话 id 前缀

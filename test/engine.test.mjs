@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { FishMemory, tokenize } from '../lib/engine.js'
 import { fallbackEstimator } from '../lib/estimator.js'
+import { createEstimatorRegistry } from '../lib/estimator-registry.js'
 import { makeCard } from '../lib/seal.js'
 import { appendLedger, writeRecords } from '../lib/ledger.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
@@ -732,6 +733,43 @@ test('受控写入：revise supersedes 旧记录；retract 进隔离；purge 留
     assert.equal(afterPurge.records.some((row) => row.id === newId), false)
     assert.equal(reloaded.status().audit.last.action, 'purge')
     assert.equal(fresh.ingestSource({ source: 'dsh-fish' }).reason, 'not_ready')
+  } finally {
+    teardown(env)
+  }
+})
+
+test('S2：estimator 按 modelId 注册；未知 model 回退并标 unknown_estimator', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const registry = createEstimatorRegistry({ fallback: fallbackEstimator() })
+    const qwen = { kind: 'host_estimate', version: 'qwen-1', exact: false, estimate: (text) => Math.ceil(String(text ?? '').length / 2) }
+    registry.register('qwen-max', qwen)
+    const engine = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW, estimators: registry })
+    const known = engine.project({ model: 'qwen-max', taskText: '林间' })
+    assert.equal(known.ok, true)
+    assert.match(known.plan.estimatorId, /qwen-1/)
+    const unknown = engine.project({ model: 'no-such-model', taskText: '林间' })
+    assert.equal(unknown.ok, true)
+    assert.ok(unknown.reasonCodes.includes('unknown_estimator'))
+    assert.notEqual(unknown.planId, known.planId)
+    assert.deepEqual(engine.status().estimators, ['qwen-max'])
+  } finally {
+    teardown(env)
+  }
+})
+
+test('S4：计划缓存按 scope/clientKind 隔离，切换客户端不把对方计划打 stale', () => {
+  const env = setup({ config: { egressOptIn: true } })
+  try {
+    env.engine.build()
+    const localA = env.engine.project({ taskText: '林间', request: { clientKind: 'local' } })
+    const subagent = env.engine.project({ taskText: '林间', request: { clientKind: 'subagent' } })
+    assert.equal(subagent.ok, true)
+    assert.notEqual(subagent.planId, localA.planId)
+    const localB = env.engine.project({ taskText: '林间', request: { clientKind: 'local' } })
+    assert.equal(localB.planId, localA.planId)
+    assert.equal(env.engine.planSignal, null)
   } finally {
     teardown(env)
   }

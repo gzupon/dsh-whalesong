@@ -154,10 +154,10 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `hostOverheadTokens` | `0` | 宿主包装开销 W |
 | `egressOptIn` | `false` | 出境总闸；默认关，未 opt-in 不产生任何出境计划 |
 | `apiToken` | `''` | 配了之后写端点要求浏览器同源或 `Authorization: Bearer …` |
+| `estimatorModels` | `[]` | 把宿主 tokenizer 口径注册到这些 modelId 上；未知 model 回退并标 `unknown_estimator` |
 | `principalTimelines` | `{}` | 服务侧 principal→timeline 映射（`{ "main": "t1" }`）；跨会话共享只靠它 |
 | `transcript.enabled` | `false` | 原文只读接入总开关 |
 | `transcript.sessionsRoot` | `~/.dsh/sessions` | 宿主会话目录（只读） |
-| `transcript.cacheText` | `false` | 开启才落正文副本；默认只存指针 |
 | `transcript.keepDays` | `30` | 指针索引保留天数（最小 7） |
 | `transcript.includeAssistant` | `true` | 摄入 assistant 原文；只回查，永不作证 |
 | `transcript.cacheText` | `false` | 开启才在 `<stateDir>/transcripts/<sessionId>.body.jsonl` 落正文副本；清理=删这些文件并关掉开关 |
@@ -181,4 +181,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 180 例
+- `node --test` — 184 例

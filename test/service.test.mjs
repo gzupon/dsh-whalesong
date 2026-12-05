@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 
 import { PROTOCOL_VERSION, STORAGE_SCHEMA, SUPPORTED_PROTOCOLS, negotiateProtocol } from '../lib/protocol.js'
 import { appendAudit, auditSummary, findIdempotent, readAudit } from '../lib/audit.js'
+import { createEstimatorRegistry } from '../lib/estimator-registry.js'
+import { fallbackEstimator } from '../lib/estimator.js'
 import { tempDir, removeDir } from './helpers.mjs'
 
 test('protocol：没带版本按当前；认识才放行；不认识整体拒', () => {
@@ -39,4 +41,20 @@ test('audit：追加、摘要、幂等键回放；不记正文', () => {
   } finally {
     removeDir(dir)
   }
+})
+
+test('estimator registry：按 modelId 解析；未知 model 回退并报 unknown_estimator', () => {
+  const registry = createEstimatorRegistry({ fallback: fallbackEstimator() })
+  const exact = { kind: 'host_estimate', version: 'qwen-1', exact: false, estimate: (text) => String(text ?? '').length }
+  const dispose = registry.register('qwen-max', exact)
+  assert.deepEqual(registry.modelIds(), ['qwen-max'])
+  const hit = registry.resolve('qwen-max')
+  assert.equal(hit.estimator, exact)
+  assert.equal(hit.warning, null)
+  const miss = registry.resolve('unknown-model')
+  assert.equal(miss.warning, 'unknown_estimator')
+  assert.equal(miss.estimator.kind, 'fallback_estimated')
+  dispose()
+  assert.deepEqual(registry.modelIds(), [])
+  assert.equal(registry.resolve('qwen-max').warning, 'unknown_estimator')
 })

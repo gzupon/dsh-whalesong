@@ -43,6 +43,21 @@ test('scope：timeline 只认服务侧 principal 映射，客户端自报一律�
   assert.equal(mapped.timeline, 't1')
 })
 
+test('scope：profile/owner/principal 由服务侧配置决定，客户端自报无效（S3）', () => {
+  const spoofed = resolveRequest({
+    request: { profile: 'admin', owner: 'someone-else', principal: 'root', conversation: 'c1', clientKind: 'local' },
+    config: { profile: 'default', owner: 'main', principal: 'main' },
+  })
+  assert.equal(spoofed.profile, 'default')
+  assert.equal(spoofed.owner, 'main')
+  assert.equal(spoofed.principal, 'main')
+  assert.equal(spoofed.conversation, 'c1')
+  const configured = resolveRequest({ request: {}, config: { profile: 'work', owner: 'u2', principal: 'p2' } })
+  assert.equal(configured.profile, 'work')
+  assert.equal(configured.owner, 'u2')
+  assert.equal(configured.principal, 'p2')
+})
+
 test('scope：会话构造把 conversation=session.id、子代理 origin 标 clientKind', () => {
   const main = requestFromSession({ session: { id: 'session-1', header: { origin: undefined } }, config: {} })
   assert.equal(main.conversation, 'session-1')

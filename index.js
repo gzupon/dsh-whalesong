@@ -6,10 +6,11 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=34'
-import { detectEstimator } from './lib/estimator.js?rev=34'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=34'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=34'
+import { FishMemory } from './lib/engine.js?rev=35'
+import { detectEstimator } from './lib/estimator.js?rev=35'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=35'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=35'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=35'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -17,6 +18,7 @@ export const inject = ['tools', 'systemPrompt']
 export function apply(ctx, config = {}) {
   const stateDir = String(config.stateDir ?? '').trim() || defaultStateDir()
   const engines = new Map()
+  const estimatorRegistry = createEstimatorRegistry()
   let estimator = null
   let estimatorAt = 0
   const estimatorFor = () => {
@@ -31,6 +33,19 @@ export function apply(ctx, config = {}) {
       }
       estimator = detectEstimator({ tokenMeter, safetyFactor: 1.1, messageBoundaries: 1 })
       estimatorAt = now
+      // S2：宿主口径就注册到配置里点名的模型上；只有保守回退时不注册（未知仍要警告）。
+      if (estimator && estimator.kind !== 'fallback_estimated') {
+        const models = []
+        if (config.subagent && config.subagent.model) models.push(String(config.subagent.model))
+        if (Array.isArray(config.estimatorModels)) models.push(...config.estimatorModels.map(String))
+        for (const modelId of new Set(models.map((row) => row.trim()).filter(Boolean))) {
+          try {
+            estimatorRegistry.register(modelId, estimator)
+          } catch {
+            /* 名称不合法就跳过，不阻断 */
+          }
+        }
+      }
       for (const engine of engines.values()) engine.setEstimator?.(estimator)
     }
     return estimator
@@ -39,7 +54,7 @@ export function apply(ctx, config = {}) {
   function engineFor() {
     const key = `${stateDir}::${String(config.fishDir ?? '')}`
     if (!engines.has(key)) {
-      const engine = new FishMemory({ stateDir, config, estimator: estimatorFor() })
+      const engine = new FishMemory({ stateDir, config, estimator: estimatorFor(), estimators: estimatorRegistry })
       engine.load()
       engines.set(key, engine)
     }

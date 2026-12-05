@@ -3,6 +3,16 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.38.0 — 2026-12-05
+
+适配器迁移（S2/S3/S4）：
+
+- S2：新增 `lib/estimator-registry.js`，estimator 按 modelId 解析；未知 model 回退保守口径并在计划 validation 里标 `unknown_estimator`；estimatorId/modelId 入 runtimeKey 与 planId；引擎支持 `registerEstimator`。
+- 插件启动探测到宿主口径时，把它注册到 `config.estimatorModels` 与 `config.subagent.model` 点名的模型上；`/project` 的 model 参数决定用哪个口径。
+- S3：`profile/owner/principal` 只由服务侧配置决定，客户端自报一律忽略（conversation/audience/clientKind 仍可请求）。
+- S4：planCache 改为按 runtimeKey 分桶（含 scope/clientKind/egress/estimator），多客户端切换不再互相把计划打成 stale；仍只在进程内。
+- 测试 180 → **184**。
+
 ## 0.37.0 — 2026-12-05
 
 P4 受控写入端点（§16）：
