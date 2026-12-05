@@ -1,4 +1,4 @@
-# 鲸歌 · DSH-WHALESONG
+﻿# 鲸歌 · DSH-WHALESONG
 
 读大肥鱼（`dsh-fish`）的数据，建三张卡，写版本链，注入。
 
@@ -32,7 +32,7 @@ plugin_manager install_bundle  →  <插件目录>
 
 ## 第一次用
 
-1. 在 profile 的 `cordis.patch.yml` 里把 `fishDir` 指到大肥鱼的状态目录（例如 `<数据目录>/dsh-fish`）。
+1. 在 profile 的 `cordis.patch.yml` 里把 `fishDir` 指到大肥鱼的状态目录（例如 `<dsh-fish 目录>`）。
    **包内默认留空**——绝对路径不该进发布包。
 2. 调 `fish_build` 建卡；返回 `ok:true` + 三张卡版本。
 3. 调 `fish_status` 看四段结构、基质六维和 `verified`。
