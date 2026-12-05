@@ -3,6 +3,9 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.22.1 — 2026-12-05
+
+修复空 identityKey：people 记录不再被并成 `people:` 一条。
 ## 0.22.0 — 2026-12-05
 
 P1 S7/S8 影子账本：ledger.jsonl、records.json、ingest-cursor.json、identityKey/contentHash/旧 id 别名；投影仍读三卡。
