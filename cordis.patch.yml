@@ -29,6 +29,8 @@
         # 宿主窗口/非记忆开销；null = 不启用宿主钳制
         hostContextWindow: null
         hostOverheadTokens: 0
+        # 出境总闸：默认关；开启后仍受 sharePolicy 白名单约束
+        egressOptIn: false
         # 遗忘曲线：每 N 天降一档
         decayIntervalDays: 7
         # 多少天后可归档（只改标记，不删原文）
