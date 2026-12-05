@@ -217,6 +217,9 @@ window.__ModuleLoader__.load({
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
+      var tailPair = useState({ sessionId: '', loading: false, result: null, error: '' })
+      var tail = tailPair[0]
+      var setTailState = tailPair[1]
 
       function patch(next) {
         setState(function (prev) {
@@ -297,8 +300,7 @@ window.__ModuleLoader__.load({
           })
       }
 
-      function adjudicate(queue, id, action) {
-        var base = str(state.apiBase, API_CANDIDATES[0])
+      function adjudicate(queue, id, action) {        var base = str(state.apiBase, API_CANDIDATES[0])
         patch({ busy: true, notice: '' })
         fetchJson(base + '/pending/adjudicate', {
           method: 'POST',
@@ -316,6 +318,33 @@ window.__ModuleLoader__.load({
           })
           .catch(function (error) {
             patch({ busy: false, notice: '裁定失败：' + String(error && error.message ? error.message : error) })
+          })
+      }
+
+      function updateTail(patchValue) {
+        setTailState(function (prev) {
+          var merged = {}
+          for (var key in prev) merged[key] = prev[key]
+          for (var key2 in patchValue) merged[key2] = patchValue[key2]
+          return merged
+        })
+      }
+
+      function queryTail() {
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        var sessionId = tail.sessionId
+        updateTail({ loading: true, error: '' })
+        var query = sessionId ? '?sessionId=' + encodeURIComponent(sessionId) : ''
+        fetchJson(base + '/transcript/tail' + query)
+          .then(function (result) {
+            updateTail({
+              loading: false,
+              result: result,
+              error: result && result.ok === false ? str(result.reason, '未知原因') : '',
+            })
+          })
+          .catch(function (error) {
+            updateTail({ loading: false, result: null, error: String(error && error.message ? error.message : error) })
           })
       }
 
@@ -374,6 +403,8 @@ window.__ModuleLoader__.load({
       var pendingProposals = arr(pending.proposals)
       var pendingCount = pendingWrites.length + pendingProposals.length
       var usage = obj(state.usage) || {}
+      var transcriptState = obj(status.transcript) || {}
+      var transcriptEnabled = transcriptState.enabled === true
 
       // 总览
       var overview = h(
@@ -695,6 +726,49 @@ window.__ModuleLoader__.load({
           : h(Note, { tone: 'err' }, promptEmptyText()),
       )
 
+      var tailMessages = tail.result && tail.result.ok ? arr(tail.result.messages) : []
+      var transcriptCard = h(
+        Card,
+        { title: '原文回查', meta: transcriptEnabled ? '本机只读 · 双帽截断' : '默认关闭', wide: true },
+        h(Note, null, '按 sessionId 取原文；留空则按服务侧 timeline 把同 timeline 的会话聚合。默认过滤注入回声（echoed）；原文不进三卡、不出境。'),
+        h(
+          'div',
+          { className: 'fm-tail-row' },
+          h('input', {
+            className: 'fm-input',
+            type: 'text',
+            placeholder: 'sessionId（可留空，走 timeline 聚合）',
+            value: tail.sessionId,
+            onChange: function (event) {
+              updateTail({ sessionId: String(event && event.target ? event.target.value : '') })
+            },
+          }),
+          h('button', {
+            className: 'fm-btn',
+            type: 'button',
+            disabled: tail.loading || !transcriptEnabled,
+            onClick: queryTail,
+          }, tail.loading ? '读取中…' : '查最近'),
+        ),
+        transcriptEnabled ? null : h(Note, null, '要开原文回查，先在 profile 里把 transcript.enabled 打开并跑一次 memory_transcript_ingest。'),
+        tail.error ? h(Note, { tone: 'err' }, '读不到：' + tail.error) : null,
+        tailMessages.length > 0
+          ? h(
+              'div',
+              { className: 'fm-tail-list' },
+              tailMessages.map(function (row, index) {
+                return h(
+                  'div',
+                  { className: 'fm-tail-item', key: str(row.txId, String(index)) },
+                  h('span', { className: 'fm-tag' }, [str(row.role, '?'), str(row.speaker, '—'), when(row.at)].join(' · ')),
+                  h('div', { className: 'fm-mem-text' }, clampText(row.text, 400)),
+                )
+              }),
+            )
+          : null,
+        tail.result && tail.result.ok && tail.result.truncated ? h(Note, null, '截断了：' + str(tail.result.reason, 'transcript_tail_limited')) : null,
+      )
+
       // 注意力条：只说「要不要你动」；健康细节折叠到 advanced 里。
       var attentionTone = 'ok'
       var attentionText = ''
@@ -851,7 +925,7 @@ window.__ModuleLoader__.load({
       )
 
       var content = initialized
-        ? h('div', { className: 'fm-body' }, attention, pendingCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, advanced)
+        ? h('div', { className: 'fm-body' }, attention, pendingCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, transcriptCard, advanced)
         : h(
             'div',
             { className: 'fm-body' },
@@ -900,6 +974,10 @@ window.__ModuleLoader__.load({
 '.fm-pending-head{display:flex;justify-content:space-between;gap:8px;align-items:center}',
 '.fm-pending-id{font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
 '.fm-pending-actions{display:flex;gap:6px;justify-content:flex-end}',
+'.fm-tail-row{display:flex;gap:8px;align-items:center}',
+'.fm-input{flex:1;min-width:0;padding:6px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#1f2328);font-size:12.5px}',
+'.fm-tail-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:320px;overflow:auto}',
+'.fm-tail-item{border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px}',
       '.fm-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:4px 2px}',
       '.fm-layer{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f6f7f8)}',
       '.fm-layer-name{font-size:11px;letter-spacing:.06em;color:var(--dsw-alias-label-secondary,#6b7280)}',

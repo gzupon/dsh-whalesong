@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.41.0 — 2026-12-05
+
+P5 回放评估与页面回查：
+
+- 新增 `scripts/replay-plan.mjs`：同一状态目录重复 project，验证 planId/injectedText 一致、打印耗时；不一致退出码 1。
+- 新增回放/属性/性能用例：同输入稳定、记录插入顺序不影响、随机任务下各层不超配额、20 次冷 project 在宽松上限内。
+- 页面新增「原文回查」卡：输入 sessionId（留空按 timeline 聚合）→ `/transcript/tail`，显示 role/speaker/时间/文本与截断标记；`status.transcript` 暴露 enabled/cacheText/keepDays。
+- 测试 196 → **200**。
+
 ## 0.40.0 — 2026-12-05
 
 P5 MCP 映射：
