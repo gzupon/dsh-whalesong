@@ -31,6 +31,21 @@
         hostOverheadTokens: 0
         # 出境总闸：默认关；开启后仍受 sharePolicy 白名单约束
         egressOptIn: false
+        # principal→timeline 映射：跨会话共享只靠它，不靠目录或会话 id 前缀
+        principalTimelines: {}
+        # 原文只读接入：默认关，只写指针；cacheText 才落正文副本
+        transcript:
+          enabled: false
+          sessionsRoot: ''
+          cacheText: false
+          keepDays: 30
+          includeAssistant: true
+        # 子代理编排（whale_consult）：provider 由宿主/供应商决定，留空即禁用
+        subagent:
+          enabled: false
+          provider: ''
+          model: ''
+          timeoutMs: 120000
         # 遗忘曲线：每 N 天降一档
         decayIntervalDays: 7
         # 多少天后可归档（只改标记，不删原文）

@@ -6,10 +6,10 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=30'
-import { detectEstimator } from './lib/estimator.js?rev=30'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=30'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=30'
+import { FishMemory } from './lib/engine.js?rev=31'
+import { detectEstimator } from './lib/estimator.js?rev=31'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=31'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=31'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -118,7 +118,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_transcript_ingest'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_transcript_ingest', 'whale_consult'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -301,6 +301,92 @@ tool({
   execute: () => engineFor().ingestTranscripts(),
 })
 
+tool({
+  name: 'whale_consult',
+  description: 'M0 subagent orchestration (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task, starts one host subagent through ctx.subagents.startActivation, records the L3 raw transcript round, and returns the child output. The child gets the plan verbatim as its first message; memory_write stays dry-run for candidates adjudicated later.',
+  parameters: {
+    type: 'object',
+    properties: {
+      task: { type: 'string', description: 'What the subagent should do. Required.' },
+      model: { type: 'string', description: 'Override model id; defaults to config.subagent.model.' },
+    },
+    required: ['task'],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: async (args) => {
+    const subagentConfig = config.subagent && typeof config.subagent === 'object' ? config.subagent : {}
+    if (subagentConfig.enabled !== true) return { ok: false, reason: 'subagent_disabled' }
+    if (config.egressOptIn !== true) return { ok: false, reason: 'egress_disabled' }
+    const provider = String(subagentConfig.provider ?? '').trim()
+    if (!provider) return { ok: false, reason: 'subagent_unavailable', detail: 'config.subagent.provider is required' }
+    let parent = null
+    try {
+      parent = ctx.get?.('agents')?.currentInitiator?.() ?? null
+    } catch {
+      parent = null
+    }
+    if (!parent) return { ok: false, reason: 'not_ready' }
+    const subagents = (() => {
+      try {
+        return ctx.get?.('subagents') ?? null
+      } catch {
+        return null
+      }
+    })()
+    if (!subagents || typeof subagents.startActivation !== 'function') {
+      return { ok: false, reason: 'subagent_unavailable', detail: 'ctx.subagents.startActivation is unavailable' }
+    }
+    const task = String(args?.task ?? '').trim()
+    if (!task) return { ok: false, reason: 'empty_task' }
+    const model = String(args?.model ?? subagentConfig.model ?? '').trim()
+    const engine = engineFor()
+    const plan = engine.project({ request: { clientKind: 'subagent' }, taskText: task, model })
+    if (!plan.ok) {
+      return { ok: false, reason: plan.reasonCodes?.[0] ?? 'plan_stale', planId: plan.planId ?? null }
+    }
+    const recordIds = [...new Set((plan.plan?.layers ?? []).flatMap((layer) => layer.selectedIds ?? [])
+      .map((id) => String(id).replace(/^(identity|relevant|event|index|subagent):/, '')))]
+    const prompt = `【鲸歌 · 出境投影计划】\n${plan.text}\n\n【任务】\n${task}`
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), numberIn(subagentConfig.timeoutMs, 5000, 600000, 120000))
+    try {
+      const activation = await subagents.startActivation({
+        provider,
+        label: 'whale-consult',
+        ...(subagentConfig.name ? { name: String(subagentConfig.name) } : {}),
+        parent,
+        prompt: [{ type: 'text', text: prompt }],
+        signal: controller.signal,
+        delivery: 'parent',
+        ...(model ? { agentOptions: { model } } : {}),
+      })
+      const result = await activation.result
+      const output = (Array.isArray(result?.output) ? result.output : [])
+        .filter((block) => block && block.type === 'text')
+        .map((block) => String(block.text ?? ''))
+        .join('\n')
+      engine.recordConsultRound({
+        childId: activation?.childId ?? null,
+        planId: plan.planId,
+        model: model || null,
+        readFrom: { planId: plan.planId, revision: plan.plan?.storeRevision ?? null, recordIds },
+      })
+      return {
+        ok: true,
+        childId: activation?.childId ?? null,
+        planId: plan.planId,
+        stopReason: result?.stopReason ?? null,
+        output,
+        structured: result?.structured ?? null,
+      }
+    } catch (error) {
+      return { ok: false, reason: 'subagent_unavailable', message: String(error?.message ?? error) }
+    } finally {
+      clearTimeout(timer)
+    }
+  },
+})
+
 // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /
   // read_fish / revise / verbatim）：注册时没接销毁器，进程里清不掉。用 restrict
   // 把它们从可见工具集里挡掉；每个名字单独挡，某个不认识时不会连累其它。
@@ -383,6 +469,12 @@ tool({
     }
     engines.clear()
   }
+}
+
+function numberIn(value, min, max, fallback) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return fallback
+  return Math.min(max, Math.max(min, Math.round(number)))
 }
 
 function defaultStateDir() {

@@ -5,25 +5,26 @@ import { apply } from '../index.js'
 import { ROUTE_PREFIXES } from '../lib/api.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
-function fakeCtx() {
+function fakeCtx(services = {}) {
   const tools = []
   let section = null
   return {
     tools: { register: (definition) => tools.push(definition) },
     systemPrompt: { section: (definition) => { section = definition } },
+    get: (name) => services[name],
     toolsList: () => tools,
     sectionDef: () => section,
   }
 }
 
-test('apply：注册四个工具 + 一个提示段', () => {
+test('apply：注册九个工具 + 一个提示段', () => {
   const fishRoot = makeSource()
   const stateDir = tempDir('fish-state-')
   try {
     const ctx = fakeCtx()
     const dispose = apply(ctx, { stateDir, fishDir: fishRoot })
     const names = ctx.toolsList().map((tool) => tool.name).sort()
-    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_confirm', 'memory_recall', 'memory_transcript_ingest', 'memory_write'])
+    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_confirm', 'memory_recall', 'memory_transcript_ingest', 'memory_write', 'whale_consult'])
     const section = ctx.sectionDef()
     assert.equal(section.name, 'whalesong')
     assert.equal(section.order, 20)
@@ -123,6 +124,63 @@ test('apply：接口前缀被占时自动换下一个', () => {
     assert.equal(registered[0].path, ROUTE_PREFIXES[1])
     assert.equal(typeof registered[0].handler, 'function')
     assert.equal(typeof dispose, 'function')
+  } finally {
+    removeDir(fishRoot)
+    removeDir(stateDir)
+  }
+})
+
+test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成功时落 L3', async () => {
+  const fishRoot = makeSource()
+  const stateDir = tempDir('fish-state-')
+  const parent = { id: 'session-lead' }
+  const activations = []
+  const services = {
+    agents: { currentInitiator: () => parent },
+    subagents: {
+      startActivation: async (spec) => {
+        activations.push(spec)
+        return {
+          childId: 'session-child',
+          result: Promise.resolve({ output: [{ type: 'text', text: '子代理回答' }], stopReason: 'completed' }),
+        }
+      },
+    },
+  }
+  try {
+    const disabledCtx = fakeCtx(services)
+    const disabled = apply(disabledCtx, { stateDir: tempDir('fish-state-off-'), fishDir: fishRoot })
+    assert.equal((await disabledCtx.toolsList().find((tool) => tool.name === 'whale_consult').execute({ task: 'x' })).reason, 'subagent_disabled')
+    disabled()
+
+    const noEgressCtx = fakeCtx(services)
+    const noEgressState = tempDir('fish-state-noegress-')
+    const noEgress = apply(noEgressCtx, { stateDir: noEgressState, fishDir: fishRoot, subagent: { enabled: true, provider: 'local' } })
+    assert.equal((await noEgressCtx.toolsList().find((tool) => tool.name === 'whale_consult').execute({ task: 'x' })).reason, 'egress_disabled')
+    noEgress()
+    removeDir(noEgressState)
+
+    const noProviderCtx = fakeCtx(services)
+    const noProviderState = tempDir('fish-state-noprovider-')
+    const noProvider = apply(noProviderCtx, { stateDir: noProviderState, fishDir: fishRoot, egressOptIn: true, subagent: { enabled: true } })
+    assert.equal((await noProviderCtx.toolsList().find((tool) => tool.name === 'whale_consult').execute({ task: 'x' })).reason, 'subagent_unavailable')
+    noProvider()
+    removeDir(noProviderState)
+
+    const ctx = fakeCtx(services)
+    const dispose = apply(ctx, { stateDir, fishDir: fishRoot, egressOptIn: true, subagent: { enabled: true, provider: 'local', model: 'qwen-max' } })
+    const tool = (name) => ctx.toolsList().find((row) => row.name === name)
+    assert.equal(tool('fish_build').execute({}).ok, true)
+    const result = await tool('whale_consult').execute({ task: '整理林间的事' })
+    assert.equal(result.ok, true)
+    assert.equal(result.output, '子代理回答')
+    assert.equal(activations.length, 1)
+    assert.equal(activations[0].provider, 'local')
+    assert.equal(activations[0].delivery, 'parent')
+    assert.equal(activations[0].agentOptions.model, 'qwen-max')
+    assert.ok(activations[0].prompt[0].text.includes('出境投影计划'))
+    assert.equal(tool('fish_status').execute({}).agentTranscript.rounds, 1)
+    dispose()
   } finally {
     removeDir(fishRoot)
     removeDir(stateDir)

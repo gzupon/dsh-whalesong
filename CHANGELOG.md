@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.34.0 — 2026-12-05
+
+P4 出境投影与子代理消费（S11）：
+
+- planEgress：`clientKind=subagent|external` + `egressOptIn=true` 时按 sharePolicy 白名单过滤并脱敏；未 opt-in 直接 `egress_disabled`；`budget.egressDenied` 计数；`egressProfile` 入 planId。
+- 出境计划不含 conversation_private、不含原文；本地 planLocal 不受影响（回归用例覆盖）。
+- 新增 `whale_consult` 编排工具（M0）：默认关；要求 `config.subagent.enabled`、`egressOptIn`、`provider`。经 `ctx.subagents.startActivation` 起一个宿主子代理，把出境投影计划原文作为首条消息下发，回收 output，写 L3 转写轮次与审计；缺 provider/service 时明确返回 `subagent_unavailable`。
+- `cordis.patch.yml` 增 `principalTimelines` / `transcript` / `subagent` 默认块。
+- 测试 164 → **168**。
+- 偏差：宿主子代理的 systemPrompt 由 provider 拥有；M0 把计划放在首条消息里原样下发，等 P4 适配器迁移再做 system 级注入。
+
 ## 0.33.0 — 2026-12-05
 
 P3 服务化骨架（S1/S5/S6）：

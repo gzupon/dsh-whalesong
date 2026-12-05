@@ -68,9 +68,14 @@ plugin_manager install_bundle  →  <插件目录>
 | 工具 | 权限 | 说明 |
 |---|---|---|
 | `fish_build` | 写 | 读数据 → 解析 → 三卡 → 版本链；已建过要 `force` |
-| `fish_status` | 读 | 卡版本/版本链校验/四段计数/基质/数据源清单 |
+| `fish_status` | 读 | 卡版本/版本链校验/四段计数/基质/数据源清单/计划与账本摘要 |
 | `fish_verify` | 读 | 复算三条卡片链 |
 | `fish_recall` | 读 | 长期记忆与事件的字面检索 |
+| `memory_recall` | 读 | 按 id 回查原文；越权统一 not_found |
+| `memory_write` | 写 | 写入校验；`apply` 只进 pending；子代理写入进 subagent 分区（readFrom + evidenceHints） |
+| `memory_confirm` | 写 | 裁定 ingest 提案与子代理写候选（批准/驳回，含血缘闸门） |
+| `memory_transcript_ingest` | 读 | 原文字段指针化摄入；默认关 |
+| `whale_consult` | 写 | 经宿主起一个子代理：下发出境投影计划、回收产出、落 L3 转写；默认关 |
 
 ## 页面
 
@@ -142,6 +147,10 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `transcript.cacheText` | `false` | 开启才落正文副本；默认只存指针 |
 | `transcript.keepDays` | `30` | 指针索引保留天数（最小 7） |
 | `transcript.includeAssistant` | `true` | 摄入 assistant 原文；只回查，永不作证 |
+| `subagent.enabled` | `false` | `whale_consult` 编排总开关 |
+| `subagent.provider` | `''` | 宿主子代理 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
+| `subagent.model` | `''` | 子代理模型 id（以供应商实际为准） |
+| `subagent.timeoutMs` | `120000` | 一次编排的超时 |
 
 ## 边界
 
@@ -157,4 +166,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 164 例
+- `node --test` — 168 例
