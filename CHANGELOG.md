@@ -3,6 +3,9 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.23.0 — 2026-12-05
+
+S7 ingest 四态提案：new/unchanged/changed/missing；只产提案，不写 active；counts 进 cursor/status。
 ## 0.22.1 — 2026-12-05
 
 修复空 identityKey：people 记录不再被并成 `people:` 一条。\n\nmemory 读路径优先使用 records.json 重放；无账本时退回三卡。
