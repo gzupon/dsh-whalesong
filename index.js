@@ -1,4 +1,4 @@
-﻿/**
+/**
  * DSH-WHALESONG · Host 入口
  *
  * 四件事：注册四个工具、挂一个提示段、把配置转成引擎、按候选前缀挂页面接口。
@@ -99,7 +99,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_transcript_ingest'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -240,6 +240,14 @@ tool({
     if ((args?.action ?? 'list') === 'list') return engine.listProposals()
     return engine.confirmProposal(String(args?.proposalId ?? ''), { action: String(args?.action ?? 'confirm') })
   },
+})
+
+tool({
+  name: 'memory_transcript_ingest',
+  description: 'P2.5 read-only transcript pointer ingestion. Disabled unless config.transcript.enabled=true. Reads DSH session files, writes only tx pointers/hashes/cursors; no transcript text enters prompt.',
+  parameters: { type: 'object', properties: {}, required: [] },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: () => engineFor().ingestTranscripts(),
 })
 
 // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /

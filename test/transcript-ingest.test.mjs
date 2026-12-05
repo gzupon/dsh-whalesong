@@ -36,6 +36,10 @@ test('transcript-ingest：只抽 user/assistant 文本，跳过 system-reminder'
     assert.equal(index.some((row) => 'text' in row), false)
     assert.equal(index.some((row) => row.role === 'assistant'), true)
     assert.equal(fs.existsSync(path.join(state, 'transcripts', 's1.cursor.json')), true)
+    const second = ingestTranscripts({ sessionsRoot: root, stateDir: state, now: '2026-12-05T00:01:00Z' })
+    assert.equal(second.pointers, 0)
+    assert.equal(second.added, 0)
+    assert.equal(second.skipped, 2)
     assert.equal(fs.existsSync(path.join(state, 'transcripts', 'ingest-cursor.json')), true)
   } finally { removeDir(root); removeDir(state) }
 })
