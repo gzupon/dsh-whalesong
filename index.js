@@ -1,4 +1,4 @@
-/**
+﻿/**
  * DSH-WHALESONG · Host 入口
  *
  * 四件事：注册四个工具、挂一个提示段、把配置转成引擎、按候选前缀挂页面接口。
@@ -6,10 +6,10 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=29'
-import { detectEstimator } from './lib/estimator.js?rev=29'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=29'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=29'
+import { FishMemory } from './lib/engine.js?rev=30'
+import { detectEstimator } from './lib/estimator.js?rev=30'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=30'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=30'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']

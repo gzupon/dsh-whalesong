@@ -34,7 +34,7 @@ function makeReq({ method = 'GET', url = '/whalesong/api/status', headers = {}, 
 function setup() {
   const calls = []
   const engine = {
-    status: () => ({ ok: true, schema: 'test', initialized: true }),
+    status: () => ({ ok: true, schema: 'test', initialized: true, protocol: { version: 'whalesong-memory/1.3' } }),
     readCards: () => ({ memory: { version: 1 }, persona: null, character: null }),
     promptInfo: (runtime = {}) => ({
       ok: true,
@@ -46,6 +46,11 @@ function setup() {
       text: '第一行\n第二行',
       runtime,
     }),
+    project: (input) => ({ ok: true, planId: 'sha256:plan-1', plan: { planId: 'sha256:plan-1' }, status: 'ready', text: '计划文本', input }),
+    planById: (id) => (id === 'sha256:plan-1' ? { ok: true, plan: { planId: id } } : { ok: false, reason: 'plan_stale' }),
+    servedPlanById: (id) => (id === 'sha256:plan-1' ? { ok: true, served: { planId: id, recordIds: ['mem_1'] } } : { ok: false, reason: 'not_found' }),
+    recallById: (id, request) => ({ ok: id === 'mem_1', id, request }),
+    recall: ({ query, limit, request }) => ({ ok: true, query, limit, request }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -168,4 +173,52 @@ test('构建失败回 409，页面能读到 reason', async () => {
   })
   assert.equal(res.status, 409)
   assert.equal(body.reason, 'already-built')
+})
+
+test('协议协商：不认识的版本整体拒；/status 仍报可用版本', async () => {
+  const { handler } = setup()
+  const bad = await run(handler, { url: '/whalesong/api/cards?protocolVersion=whalesong-memory/0.9' })
+  assert.equal(bad.res.status, 400)
+  assert.equal(bad.body.reason, 'protocol_unsupported')
+  assert.ok(bad.body.supported.includes('whalesong-memory/1.3'))
+
+  const header = await run(handler, {
+    url: '/whalesong/api/cards',
+    headers: { 'x-whalesong-protocol': 'whalesong-memory/0.9' },
+  })
+  assert.equal(header.res.status, 400)
+
+  const status = await run(handler, { url: '/whalesong/api/status?protocolVersion=whalesong-memory/0.9' })
+  assert.equal(status.res.status, 200)
+  assert.equal(status.body.ok, true)
+  assert.equal(status.body.protocol.version, 'whalesong-memory/1.3')
+
+  const good = await run(handler, { url: '/whalesong/api/cards?protocolVersion=whalesong-memory/1.3' })
+  assert.equal(good.res.status, 200)
+  assert.equal(good.body.protocolVersion, 'whalesong-memory/1.3')
+})
+
+test('只读端点：/project、/plan/{id}、/served/{planId}、/recall、/search', async () => {
+  const { handler } = setup()
+  const project = await run(handler, {
+    url: '/whalesong/api/project?taskText=' + encodeURIComponent('林间') + '&clientKind=local&conversation=c1',
+  })
+  assert.equal(project.res.status, 200)
+  assert.equal(project.body.planId, 'sha256:plan-1')
+  assert.equal(project.body.input.request.conversation, 'c1')
+  assert.equal(project.body.input.taskText, '林间')
+
+  const plan = await run(handler, { url: '/whalesong/api/plan/sha256%3Aplan-1' })
+  assert.equal(plan.body.ok, true)
+  const stale = await run(handler, { url: '/whalesong/api/plan/sha256%3Anope' })
+  assert.equal(stale.body.reason, 'plan_stale')
+
+  const served = await run(handler, { url: '/whalesong/api/served/sha256%3Aplan-1' })
+  assert.equal(served.body.served.recordIds[0], 'mem_1')
+
+  const recall = await run(handler, { url: '/whalesong/api/recall?id=mem_1' })
+  assert.equal(recall.body.ok, true)
+  const search = await run(handler, { url: '/whalesong/api/search?q=' + encodeURIComponent('香菜') + '&limit=3' })
+  assert.equal(search.body.query, '香菜')
+  assert.equal(search.body.limit, '3')
 })

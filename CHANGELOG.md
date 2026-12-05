@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.33.0 — 2026-12-05
+
+P3 服务化骨架（S1/S5/S6）：
+
+- S1 commit 闸门：`expectedRevision` → `revision_conflict`；`idempotencyKey` → `idempotency_replay`（不重做，回放审计摘要）；actor/clientId 落 `audit.jsonl`，不记正文。build / confirm-proposal / confirm-write / write / ingest-transcripts 全部过闸。
+- S5 协议：`lib/protocol.js`（`whalesong-memory/1.3`）；请求可用 `?protocolVersion=` 或 `x-whalesong-protocol`，不认识整体 400 `protocol_unsupported`（`/status` 例外，仍报可用版本）；响应带 `protocolVersion`。
+- 只读端点先行：`GET /project`、`/plan/{planId}`、`/served/{planId}`、`/recall?id=`、`/search?q=`；`/status` 增 protocol/storage/audit/recovery 摘要。
+- S6 崩溃恢复：启动按 ledger 重放补齐 records.json（删除/落后都重建）；尾部损坏 → `ledger_corrupt`，拒写保现场；`status.ledger.corrupt` 可见。
+- `/transcript/tail` 每次调用同时落根 `audit.jsonl`（actor/条数/字节，不记正文）。
+- 测试 157 → **164**。
+
 ## 0.32.0 — 2026-12-05
 
 P2 子代理影子接入（S9/S10/S12）：

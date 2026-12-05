@@ -552,3 +552,65 @@ test('revision：recall 命中与 pending 写入都 bump（D1）', () => {
     teardown(env)
   }
 })
+
+test('commit：expectedRevision 冲突；幂等键回放；audit.jsonl 落账', () => {
+  const env = setup()
+  try {
+    const built = env.engine.build({ expectedRevision: 0 })
+    assert.equal(built.ok, true)
+    const conflict = env.engine.build({ force: true, expectedRevision: 999 })
+    assert.equal(conflict.reason, 'revision_conflict')
+    const first = env.engine.build({ force: true, actor: 'tester', idempotencyKey: 'build-1' })
+    assert.equal(first.ok, true)
+    const revisionAfter = env.engine.status().revision
+    const replay = env.engine.build({ force: true, idempotencyKey: 'build-1' })
+    assert.equal(replay.replay, true)
+    assert.equal(replay.reason, 'idempotency_replay')
+    assert.equal(env.engine.status().revision, revisionAfter)
+    assert.ok(env.engine.status().audit.entries >= 2)
+    assert.equal(fs.existsSync(path.join(env.stateDir, 'audit.jsonl')), true)
+    assert.equal(JSON.stringify(env.engine.status().audit).includes('候选记忆'), false)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('recovery：records.json 丢了按账本重放；尾部损坏拒写保现场（S6）', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const recordsFile = path.join(env.stateDir, 'ledger', 'records.json')
+    fs.rmSync(recordsFile)
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    assert.equal(fresh.status().recovery.rebuilt, true)
+    assert.equal(fs.existsSync(recordsFile), true)
+
+    fs.appendFileSync(path.join(env.stateDir, 'ledger', 'ledger.jsonl'), '{broken\n', 'utf8')
+    const broken = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    assert.ok(broken.status().ledger.corrupt)
+    assert.equal(broken.build({ force: true }).reason, 'ledger_corrupt')
+  } finally {
+    teardown(env)
+  }
+})
+
+test('计划台账：project 后 planById / servedPlanById 可查；重建后旧 planId → plan_stale', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const projected = env.engine.project({ taskText: '林间' })
+    assert.equal(projected.ok, true)
+    assert.match(projected.planId, /^sha256:/)
+    const planId = projected.planId
+    assert.equal(env.engine.planById(planId).ok, true)
+    const served = env.engine.servedPlanById(planId)
+    assert.equal(served.ok, true)
+    assert.equal(served.served.planId, planId)
+    assert.ok(Array.isArray(served.served.recordIds))
+    env.engine.build({ force: true })
+    assert.equal(env.engine.planById(planId).reason, 'plan_stale')
+    assert.equal(env.engine.planById('sha256:nope').reason, 'plan_stale')
+  } finally {
+    teardown(env)
+  }
+})

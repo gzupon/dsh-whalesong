@@ -92,6 +92,21 @@ GET  <prefix>/prompt
 POST <prefix>/build   { "force": false }
 ```
 
+只读服务骨架（whalesong-memory/1.3）：
+
+```
+GET  <prefix>/project?taskText=…&clientKind=local|subagent|external&conversation=…
+GET  <prefix>/plan/<planId>
+GET  <prefix>/served/<planId>
+GET  <prefix>/recall?id=mem_…
+GET  <prefix>/search?q=…&limit=6
+GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
+```
+
+- 协议版本用 `?protocolVersion=` 或 `x-whalesong-protocol` 传；不认识就 400 `protocol_unsupported`（`/status` 例外，仍报可用版本）。
+- 写接口（propose/confirm/revise/…）还没上线；`/project` 会冻结计划并把指纹写进 `served/served-plan.jsonl` 与 `served/injected-ring.json`（每 scope K=20，只存头尾与哈希，不存正文）。
+- `audit.jsonl` 记 actor/action/revision/原因码；幂等键同 key 再来一次只回放摘要，不重做。
+
 改了 `client.js` 要刷新一次页面才会载入新 bundle。
 改了 Host 侧（`index.js` / `lib/*`）要把 `host.js` 里的 `?rev=N` 加一，再关开插件——
 宿主热载只重跑入口外壳，ESM 缓存按 URL 记账，不升版本会拿到旧模块。
@@ -142,4 +157,4 @@ POST <prefix>/build   { "force": false }
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 157 例
+- `node --test` — 164 例
