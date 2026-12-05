@@ -4,7 +4,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { FishMemory, tokenize } from '../lib/engine.js'
+import { fallbackEstimator } from '../lib/estimator.js'
 import { makeCard } from '../lib/seal.js'
+import { writeRecords } from '../lib/ledger.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 const NOW = Date.parse('2026-12-02T00:00:00.000Z')
@@ -328,7 +330,7 @@ test('PromptPlan：注入与预览同一份、冻结，重建后 planId/revision
   }
 })
 
-test('PromptPlan：过期后重建；estimator 失败时清空注入并报原因', () => {
+test('PromptPlan：过期后重建；同内容输入 planId 不变，estimator 失败时清空注入并报原因', () => {
   const env = setup()
   try {
     env.engine.build()
@@ -337,7 +339,10 @@ test('PromptPlan：过期后重建；estimator 失败时清空注入并报原因
     const first = timed.promptInfo()
     clock = Date.parse(first.plan.expiresAt) + 1
     const second = timed.promptInfo()
-    assert.notEqual(second.plan.planId, first.plan.planId)
+    // v4.3 §12：时间不进哈希。同一内容输入重建，planId 必须相同，只有 createdAt/expiresAt 变。
+    assert.equal(second.plan.planId, first.plan.planId)
+    assert.notEqual(second.plan.createdAt, first.plan.createdAt)
+    assert.equal(timed.planSignal.code, 'plan_expired')
 
     const broken = new FishMemory({
       stateDir: env.stateDir,
@@ -419,6 +424,97 @@ test('writeCandidate：默认只校验；apply 只写 pending 队列', () => {
     assert.ok(fs.readFileSync(file, 'utf8').includes('新的候选记忆二'))
     const denied = env.engine.writeCandidate({ text: '冒充身份', kind: 'identity', originKind: 'assistant_event', evidenceKind: 'model_inference' })
     assert.equal(denied.reason, 'identity_not_allowed')
+  } finally {
+    teardown(env)
+  }
+})
+
+function conversationRecord(overrides = {}) {
+  return {
+    id: 'mem_conv_1',
+    text: '只在这个会话里说的话',
+    kind: 'identity',
+    partition: 'core',
+    status: 'active',
+    scope: { profile: 'default', owner: 'main', conversation: 'c1', timeline: null, sharePolicy: 'conversation_private' },
+    validFrom: '2026-12-01T00:00:00.000Z',
+    validUntil: null,
+    verifiedAt: '2026-12-01T00:00:00.000Z',
+    confidence: 0.9,
+    evidence: [{ sourceId: 'tx_1', kind: 'user_explicit', at: '2026-12-01T00:00:00.000Z' }],
+    origin: { kind: 'user_event', pluginId: null, artifactKind: null },
+    egress: { allow: false, reason: 'default_deny' },
+    relations: { supersedes: [], contradicts: [], derivedFrom: [] },
+    readFrom: null,
+    trustTier: 'user_asserted',
+    ...overrides,
+  }
+}
+
+test('PromptPlan：注入携带 conversation 时会话级记录可见，不携带则不可达（D12）', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    writeRecords(env.stateDir, [conversationRecord()], 50)
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const without = fresh.promptInfo()
+    assert.equal(without.text.includes('只在这个会话里说的话'), false)
+    const withConversation = fresh.promptInfo({ request: { conversation: 'c1' } })
+    assert.equal(withConversation.text.includes('只在这个会话里说的话'), true)
+    // 另一个会话读不到
+    const other = fresh.promptInfo({ request: { conversation: 'c2' } })
+    assert.equal(other.text.includes('只在这个会话里说的话'), false)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('PromptPlan：timeline 由 principal 映射绑定，两个会话共享同一条 timeline 才可见', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const record = conversationRecord({
+      id: 'mem_tl_1',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: 't1', sharePolicy: 'owner_private' },
+    })
+    writeRecords(env.stateDir, [record], 50)
+    const mapped = new FishMemory({
+      stateDir: env.stateDir,
+      config: { fishDir: env.fishRoot, principalTimelines: { main: 't1' } },
+      now: () => NOW,
+    })
+    assert.equal(mapped.promptInfo({ request: { conversation: 'session-a' } }).text.includes('只在这个会话里说的话'), true)
+    const unmapped = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    assert.equal(unmapped.promptInfo({ request: { conversation: 'session-a' } }).text.includes('只在这个会话里说的话'), false)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('PromptPlan：同输入跨实例同 planId；estimator / clientKind 变化换 planId', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const first = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const second = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const a = first.promptInfo({ taskText: '林间', contextWindow: 4000 }).plan.planId
+    const b = second.promptInfo({ taskText: '林间', contextWindow: 4000 }).plan.planId
+    assert.equal(a, b)
+
+    const fallback = fallbackEstimator()
+    const otherEstimator = { ...fallback, kind: 'host_estimate', version: 'custom-2', meta: { ...fallback.meta, kind: 'host_estimate', version: 'custom-2' } }
+    const withOtherEstimator = new FishMemory({
+      stateDir: env.stateDir,
+      config: { fishDir: env.fishRoot },
+      now: () => NOW,
+      estimator: otherEstimator,
+    })
+    const c = withOtherEstimator.promptInfo({ taskText: '林间', contextWindow: 4000 }).plan.planId
+    assert.notEqual(c, a)
+
+    const subagentPlan = first.promptInfo({ taskText: '林间', contextWindow: 4000, request: { clientKind: 'subagent' } })
+    assert.equal(subagentPlan.plan.status, 'failed')
+    assert.equal(subagentPlan.plan.validation.reasonCodes[0], 'egress_disabled')
   } finally {
     teardown(env)
   }

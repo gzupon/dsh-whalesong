@@ -1,4 +1,4 @@
-﻿/**
+/**
  * DSH-WHALESONG · Host 入口
  *
  * 四件事：注册四个工具、挂一个提示段、把配置转成引擎、按候选前缀挂页面接口。
@@ -6,9 +6,10 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=28'
-import { detectEstimator } from './lib/estimator.js?rev=28'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=28'
+import { FishMemory } from './lib/engine.js?rev=29'
+import { detectEstimator } from './lib/estimator.js?rev=29'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=29'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=29'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -75,9 +76,22 @@ export function apply(ctx, config = {}) {
       } catch {
         /* 没有窗口数据就按配置 */
       }
-      return { taskText: latestUserText(session), contextWindow, pressureTokens }
+      // D12：注入路径必须携带 conversation；timeline 只认服务侧 principal 映射。
+      const request = requestFromSession({ session, config })
+      return { taskText: latestUserText(session), contextWindow, pressureTokens, request }
     } catch {
       return {}
+    }
+  }
+
+  // 工具调用与注入走同一套 R：conversation 是当前会话，timeline 由配置决定。
+  const currentRequest = () => {
+    try {
+      const agent = ctx.get?.('agents')?.currentInitiator?.()
+      const session = agent ? ctx.get?.('sessions')?.get?.(agent.id) : null
+      return requestFromSession({ session, config })
+    } catch {
+      return resolveRequest({ request: {}, config })
     }
   }
 
@@ -173,7 +187,7 @@ export function apply(ctx, config = {}) {
       required: ['query'],
     },
     output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
-    execute: (args) => engineFor().recall({ query: String(args?.query ?? ''), limit: Number(args?.limit ?? 6) }),
+    execute: (args) => engineFor().recall({ query: String(args?.query ?? ''), limit: Number(args?.limit ?? 6), request: currentRequest() }),
   })
 
   
@@ -188,7 +202,7 @@ tool({
     required: ['id'],
   },
   output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
-  execute: (args) => engineFor().recallById(String(args?.id ?? '')),
+  execute: (args) => engineFor().recallById(String(args?.id ?? ''), currentRequest()),
 })
 
 
@@ -219,6 +233,7 @@ tool({
     sharePolicy: args?.sharePolicy ?? 'owner_private',
     conversation: args?.conversation ?? null,
     apply: args?.apply === true,
+    request: currentRequest(),
   }),
 })
 

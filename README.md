@@ -1,4 +1,4 @@
-﻿# 鲸歌 · DSH-WHALESONG
+# 鲸歌 · DSH-WHALESONG
 
 读大肥鱼（`dsh-fish`）的数据，建三张卡，写版本链，注入。
 
@@ -117,14 +117,29 @@ POST <prefix>/build   { "force": false }
 | `injectMaxChars` | `6000` | 提示段预算 |
 | `decayIntervalDays` | `7` | 遗忘曲线步长 |
 | `archiveAfterDays` | `180` | 归档标记阈值 |
+| `promptBudgetTokens` | `5500` | 投影预算 B_config |
+| `hostContextWindow` | 无 | 拿不到宿主窗口时的回退值 |
+| `hostOverheadTokens` | `0` | 宿主包装开销 W |
+| `egressOptIn` | `false` | 出境总闸；默认关，未 opt-in 不产生任何出境计划 |
+| `principalTimelines` | `{}` | 服务侧 principal→timeline 映射（`{ "main": "t1" }`）；跨会话共享只靠它 |
+| `transcript.enabled` | `false` | 原文只读接入总开关 |
+| `transcript.sessionsRoot` | `~/.dsh/sessions` | 宿主会话目录（只读） |
+| `transcript.cacheText` | `false` | 开启才落正文副本；默认只存指针 |
+| `transcript.keepDays` | `30` | 指针索引保留天数（最小 7） |
+| `transcript.includeAssistant` | `true` | 摄入 assistant 原文；只回查，永不作证 |
 
 ## 边界
 
-- 不写 `dsh-fish` 的任何文件；不调模型；没有页面、HTTP、定时器、成长循环。
+- 不写 `dsh-fish` 的任何文件；不直接调模型；没有定时器、成长循环。子代理要调模型，只经宿主原生子代理编排。
 - 结构被改 → 版本链断 → 提示段直接空；payload 手改不再可检测（0.5.0 删了哈希封条）。
 - 抽不出来的字段就是空，不编。
+- 原文只读、指针化、按需回查；不进三卡、不进 identity、不产记忆候选、永不出境。
+- 出境默认关：`egressOptIn=false` 时子代理/外部客户端拿到的计划是 `egress_disabled`。
+- 证据只认人说的：assistant 侧原文只能证明「她说过」，永不作证；`echoed` 原文不作证据。
 
 ## 文档与测试
 
-- `docs/00-开发文档-总览与目标台账.md` — 主文档（原理 / 已实现 / 未实现 / 变更记录）
-- `node --test` — 37 例
+- `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
+- `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
+- `docs/02-v4.2-实现对账.md` — 实现状态活台账
+- `node --test` — 144 例

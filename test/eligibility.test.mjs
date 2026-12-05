@@ -125,3 +125,35 @@ test('normalizeRecord：v13 旧证据种类按白名单重推，不原样放过'
   assert.equal(normalized.evidence[0].kind, 'model_inference')
   assert.equal(normalized.confidence, 0.4)
 })
+
+test('eligibility：timeline 显式绑定才跨会话可见；conversation 级另算', () => {
+  const request = { profile: 'default', owner: 'main', conversation: null, timeline: null, audience: 'private' }
+  const timelineRecord = rec({ scope: { profile: 'default', owner: 'main', conversation: null, timeline: 't1' } })
+  assert.equal(eligibilityFilter([timelineRecord], { now: NOW, scope: request }).byReason.scope_mismatch, 1)
+  assert.equal(eligibilityFilter([timelineRecord], { now: NOW, scope: { ...request, timeline: 't2' } }).byReason.scope_mismatch, 1)
+  assert.equal(eligibilityFilter([timelineRecord], { now: NOW, scope: { ...request, timeline: 't1' } }).kept.length, 1)
+
+  const conversationRecord = rec({
+    scope: { profile: 'default', owner: 'main', conversation: 'c1', timeline: null, sharePolicy: 'conversation_private' },
+  })
+  assert.equal(eligibilityFilter([conversationRecord], { now: NOW, scope: request }).byReason.scope_mismatch, 1)
+  assert.equal(eligibilityFilter([conversationRecord], { now: NOW, scope: { ...request, conversation: 'c1' } }).kept.length, 1)
+  const wrongTimeline = rec({
+    scope: { profile: 'default', owner: 'main', conversation: 'c1', timeline: 't1', sharePolicy: 'conversation_private' },
+  })
+  assert.equal(
+    eligibilityFilter([wrongTimeline], { now: NOW, scope: { ...request, conversation: 'c1', timeline: 't2' } }).byReason.scope_mismatch,
+    1,
+  )
+})
+
+test('eligibility：子代理分区在 core 档硬拒，在 subagent 档保留', () => {
+  const row = rec({ partition: 'subagent', origin: { kind: 'assistant_event', pluginId: 'subagent:qwen', artifactKind: 'subagent_output' } })
+  const core = eligibilityFilter([row], { now: NOW, profile: 'core' })
+  assert.equal(core.excluded[0].reason, 'subagent_core_forbidden')
+  const viaSubagent = eligibilityFilter([row], { now: NOW, profile: 'subagent' })
+  assert.equal(viaSubagent.kept.length, 1)
+  const normalized = normalizeRecord(row)
+  assert.equal(normalized.partition, 'subagent')
+  assert.equal(normalized.verifiedAt, null)
+})

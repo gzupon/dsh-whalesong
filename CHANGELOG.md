@@ -1,7 +1,24 @@
-﻿# DSH-WHALESONG · 更新记录
+# DSH-WHALESONG · 更新记录
 
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
+
+## 0.30.0 — 2026-12-05
+
+v4.3 计划身份与 scope 可达性（D12/D13/D6 + §8/§10/§12）：
+
+- 新增 `lib/scope.js`：完整请求 R（profile/owner/conversation/timeline/audience/clientKind/principal）；timeline 只认服务侧 `principalTimelines` 映射，客户端自报忽略；`requestFromSession` 用会话 id 当 conversation，子代理会话自动标 clientKind。
+- D12：注入路径（`index.js`）携带 conversation 与 clientKind；工具调用（recall/recallById/writeCandidate）走同一份 R；`config.principalTimelines` 实现 principal→timeline 映射。
+- D13：`planId` 剔除 createdAt/expiresAt，补入 scope/clientKind/egressProfile/estimatorId/budgetConfig 与 injectedText 内容哈希；同一内容输入跨实例同 planId。`runtimeKey` 同步补齐。
+- plan_expired：最早 validUntil 已过期 → 计划立即 failed、注入清空、expiresAt=createdAt，不给负有效期；plan_stale/plan_expired 通过 `planSignal` 显式上报（D6）。
+- 记录契约补 `partition` / `verifiedAt` / `scope.timeline` / `egress` / `readFrom`；状态词表补 candidate/archived。
+- 资格过滤加 timeline 窄匹配与 `subagent_core_forbidden` 硬拒；排序改为 score→confidence→verifiedAt（回退 validFrom），不再读 updatedAt（D-排序键）。
+- 两套预算档：core 22/38/20/10/10，subagent 多一层 22/34/18/8/8/10；`promptText` 增加「子代理参考（非她的自述）」表头与隔离包装；空层 usedTokens=0（D5）。
+- served-plan 台账按 scope 分环（每 scope K=20），记录 scope/clientKind/egressProfile 与规范化 recordIds；区间指纹补归一化长度与内容哈希。
+- 删除 `index:hint` 诊断文本（C6）；relevant→index 去重记 `duplicate_of_selected`（D2）；recent 不再预截断（D3）。
+- 出境计划默认关：clientKind 非 local 且未 opt-in → egress_disabled；opt-in 后按 egress 白名单过滤并脱敏。
+- §17 原因码在 `lib/plan.js` 建权威注册表。
+- 测试 130 → **144**。
 
 ## 0.29.0 — 2026-12-05
 

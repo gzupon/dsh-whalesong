@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   B_MIN,
   POLICY_VERSION,
+  REASON_CODES,
   applyLayerOverheads,
   budgetPlan,
   compareRecords,
@@ -38,12 +39,43 @@ test('budgetPlan：任意总额都整除，顺序固定', () => {
   assert.throws(() => budgetPlan(10.5), TypeError)
 })
 
-test('sortRecords：分数 → 置信度 → 时间 → ID，且输入顺序不影响结果', () => {
+test('budgetPlan：subagent 档多一层，配额 22/34/18/8/8/10', () => {
+  const plan = budgetPlan(5500, 'subagent')
+  assert.equal(plan.profile, 'subagent')
+  assert.deepEqual(plan.layers.map((layer) => layer.id), ['identity', 'relevant', 'recent', 'index', 'subagent', 'reserve'])
+  const byId = Object.fromEntries(plan.layers.map((layer) => [layer.id, layer]))
+  assert.equal(byId.identity.allocatedTokens, 1210)
+  assert.equal(byId.relevant.allocatedTokens, 1870)
+  assert.equal(byId.recent.allocatedTokens, 990)
+  assert.equal(byId.index.allocatedTokens, 440)
+  assert.equal(byId.subagent.allocatedTokens, 440)
+  assert.equal(byId.reserve.allocatedTokens, 550)
+  assert.equal(plan.layers.reduce((sum, layer) => sum + layer.allocatedTokens, 0), 5500)
+  // 未知档回退 core
+  assert.equal(budgetPlan(1000, 'nope').profile, 'core')
+})
+
+test('REASON_CODES：§17 原因码在册，状态词表里没有 confirmed', () => {
+  for (const code of ['subagent_core_forbidden', 'lineage_echo', 'evidence_unverified', 'egress_disabled', 'transcript_egress_forbidden', 'revision_conflict', 'plan_expired', 'duplicate_of_selected', 'bridge_disabled']) {
+    assert.ok(REASON_CODES.includes(code), code)
+  }
+  assert.equal(REASON_CODES.includes('confirmed'), false)
+})
+
+test('selectLayer：空层 usedTokens=0，不记层头开销（D5）', () => {
+  const picked = selectLayer([], { allocatedTokens: 100, overheadTokens: 20 })
+  assert.equal(picked.selectedIds.length, 0)
+  assert.equal(picked.usedTokens, 0)
+  assert.equal(picked.remainingTokens, 100)
+  assert.equal(picked.candidateCount, 0)
+})
+
+test('sortRecords：分数 → 置信度 → verifiedAt（缺省回退 validFrom）→ ID，且输入顺序不影响结果', () => {
   const records = [
-    { id: 'b', score: 1, confidence: 0.9, updatedAt: '2026-12-02T00:00:00Z' },
-    { id: 'a', score: 1, confidence: 0.9, updatedAt: '2026-12-02T00:00:00Z' },
-    { id: 'c', score: 2, confidence: 0.1, updatedAt: '2026-11-01T00:00:00Z' },
-    { id: 'd', score: 1, confidence: 0.9, updatedAt: '2026-12-03T00:00:00Z' },
+    { id: 'b', score: 1, confidence: 0.9, validFrom: '2026-12-02T00:00:00Z' },
+    { id: 'a', score: 1, confidence: 0.9, validFrom: '2026-12-02T00:00:00Z' },
+    { id: 'c', score: 2, confidence: 0.1, validFrom: '2026-11-01T00:00:00Z' },
+    { id: 'd', score: 1, confidence: 0.9, verifiedAt: '2026-12-03T00:00:00Z', validFrom: '2026-11-01T00:00:00Z' },
   ]
   const first = sortRecords(records).map((row) => row.id)
   const second = sortRecords([...records].reverse()).map((row) => row.id)

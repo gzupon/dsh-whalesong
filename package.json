@@ -1,6 +1,6 @@
 {
   "name": "dsh-whalesong",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "type": "module",
   "description": "DSH-WHALESONG：读取 dsh-fish（大肥鱼）的数据 → 人设解析 → 记忆卡（长期记忆/遗忘曲线/记忆事件/人格基质）→ 封存 → 人格卡（身份认知/价值体系/认知模式/行为模式）→ 性格卡（性格特征/情绪倾向/交流习惯/决策倾向），一个闭环，四个工具。",
   "keywords": [
@@ -42,7 +42,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check index.js && node --check lib/store.js && node --check lib/seal.js && node --check lib/dshfish.js && node --check lib/persona.js && node --check lib/cards.js && node --check lib/engine.js"
+    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/cards.js && node --check lib/commit.js && node --check lib/dshfish.js && node --check lib/egress.js && node --check lib/eligibility.js && node --check lib/engine.js && node --check lib/estimator.js && node --check lib/index.js && node --check lib/ingest.js && node --check lib/ledger.js && node --check lib/persona.js && node --check lib/plan.js && node --check lib/prompt-plan.js && node --check lib/records.js && node --check lib/relevance.js && node --check lib/scope.js && node --check lib/seal.js && node --check lib/served-plan.js && node --check lib/store.js && node --check lib/transcript.js && node --check lib/transcript-ingest.js && node --check lib/trust.js && node --check lib/write.js"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { freezePromptPlan, planIsFresh, planSummary } from '../lib/prompt-plan.js'
+import { freezePromptPlan, planFreshness, planIsFresh, planSummary } from '../lib/prompt-plan.js'
 import { composePlan, budgetPlan, promptText } from '../lib/plan.js'
 
 const NOW = Date.parse('2026-12-04T00:00:00.000Z')
@@ -74,4 +74,47 @@ test('planIsFresh：revision 相同且未过期才复用', () => {
   assert.equal(planIsFresh(plan, { revision: 2, now: NOW + 1000 }), true)
   assert.equal(planIsFresh(plan, { revision: 3, now: NOW + 1000 }), false)
   assert.equal(planIsFresh(plan, { revision: 2, now: NOW + 120_001 }), false)
+  assert.equal(planFreshness(plan, { revision: 2, now: NOW + 120_001 }).reason, 'plan_expired')
+  assert.equal(planFreshness(plan, { revision: 3, now: NOW + 1000 }).reason, 'plan_stale')
+})
+
+test('freezePromptPlan：时间不进 planId（§12），scope/clientKind/egress 进', () => {
+  const base = {
+    plan: fakePlan(),
+    revision: 5,
+    estimator: { kind: 'fallback_estimated', version: 'v1' },
+    budget: { configTokens: 1000, effectiveTokens: 1000 },
+    validation: { status: 'warning', checks: [], reasonCodes: [] },
+    scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+  }
+  const a = freezePromptPlan({ ...base, now: NOW })
+  const b = freezePromptPlan({ ...base, now: NOW + 60_000 })
+  assert.equal(a.planId, b.planId)
+  assert.notEqual(a.createdAt, b.createdAt)
+
+  const c = freezePromptPlan({ ...base, now: NOW, scope: { ...base.scope, conversation: 'c1' } })
+  assert.notEqual(c.planId, a.planId)
+  const d = freezePromptPlan({ ...base, now: NOW, clientKind: 'subagent' })
+  assert.notEqual(d.planId, a.planId)
+  const e = freezePromptPlan({ ...base, now: NOW, egressProfile: 'whalesong-egress/1:on:private' })
+  assert.notEqual(e.planId, a.planId)
+  const g = freezePromptPlan({ ...base, now: NOW, plan: { ...base.plan, injectedText: base.plan.injectedText + '\n改一句' } })
+  assert.notEqual(g.planId, a.planId)
+})
+
+test('freezePromptPlan：最早 validUntil 已过期 → 立即 failed/plan_expired，不给负有效期', () => {
+  const plan = freezePromptPlan({
+    plan: fakePlan(),
+    revision: 1,
+    now: NOW,
+    status: 'warning',
+    budget: {},
+    validation: { status: 'warning', checks: [], reasonCodes: [] },
+    validUntil: ['2026-12-03T00:00:00.000Z'],
+  })
+  assert.equal(plan.status, 'failed')
+  assert.equal(plan.injectedText, '')
+  assert.equal(plan.expiresAt, new Date(NOW).toISOString())
+  assert.ok(plan.validation.reasonCodes.includes('plan_expired'))
+  assert.equal(Date.parse(plan.expiresAt) >= NOW, true)
 })
