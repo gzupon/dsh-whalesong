@@ -117,11 +117,14 @@ POST <prefix>/retract   { "id": "mem_…", "reason": "…" }
 POST <prefix>/resolve   { "winnerId": "mem_…", "loserIds": ["mem_…"], "decision": "supersede|retract" }
 POST <prefix>/purge     { "id": "mem_…" }
 POST <prefix>/ingest    { "source": "session-transcript" }
+POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
 ```
 
+桥 `/say` 默认关；开启后必须带 `Authorization: Bearer <token>`（或浏览器同源）。guest 内容只落 subagent 分区的 external_untrusted 候选与 `<stateDir>/bridge/say.jsonl` 投递队列，不写 dsh-fish 的 events.jsonl；批准也进不了 core/identity。
+
 - 协议版本用 `?protocolVersion=` 或 `x-whalesong-protocol` 传；不认识就 400 `protocol_unsupported`（`/status` 例外，仍报可用版本）。
-- 写接口（propose/confirm/revise/…）还没上线；`/project` 会冻结计划并把指纹写进 `served/served-plan.jsonl` 与 `served/injected-ring.json`（每 scope K=20，只存头尾与哈希，不存正文）。
+- 写接口（propose/confirm/revise/…）已上线；`/project` 会冻结计划并把指纹写进 `served/served-plan.jsonl` 与 `served/injected-ring.json`（每 scope K=20，只存头尾与哈希，不存正文）。
 - `audit.jsonl` 记 actor/action/revision/原因码；幂等键同 key 再来一次只回放摘要，不重做。
 
 改了 `client.js` 要刷新一次页面才会载入新 bundle。
@@ -166,6 +169,8 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `subagent.provider` | `''` | 宿主子代理 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
 | `subagent.model` | `''` | 子代理模型 id（以供应商实际为准） |
 | `subagent.timeoutMs` | `120000` | 一次编排的超时 |
+| `bridge.enabled` | `false` | 桥 `/say` 总开关（默认关） |
+| `bridge.token` | `''` | 开启后外部进程必须带的 Bearer token |
 
 ## 边界
 
@@ -181,4 +186,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 184 例
+- `node --test` — 189 例

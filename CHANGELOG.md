@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.39.0 — 2026-12-05
+
+P5 可选闭环：桥 /say（guest 投递）：
+
+- 新增 `lib/bridge.js`：guest 校验、记录形状（partition=subagent、origin=bridge/guest_say、evidence=external_source、trustTier=external_untrusted）、投递队列读取。
+- `POST /bridge/say`：默认关；`config.bridge.enabled` + `config.bridge.token`，Bearer 或浏览器同源；不写 dsh-fish 的 events.jsonl，只落 subagent 待裁定候选 + `<stateDir>/bridge/say.jsonl` 投递队列。
+- 血缘闸门对 /say 同样生效：readFrom 命中 served-plan 且无独立证据 → lineage_echo 拒晋升；批准仍只进 subagent 分区，不进 core/identity。
+- subagent 档注入对 external_untrusted 记录用外部资料隔离包装（`[外部资料 …]`），与子代理标签分开。
+- status 增 `bridge.enabled/queued`。
+- 测试 184 → **189**。
+
 ## 0.38.0 — 2026-12-05
 
 适配器迁移（S2/S3/S4）：

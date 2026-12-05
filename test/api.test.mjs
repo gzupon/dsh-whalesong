@@ -61,6 +61,7 @@ function setup() {
     resolveConflict: (input) => ({ ok: true, ...input }),
     purgeRecord: (input) => ({ ok: true, ...input }),
     ingestSource: (input) => ({ ok: true, ...input }),
+    bridgeSay: (input) => ({ ok: true, pending: { id: 'pending-3' }, input }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -322,4 +323,36 @@ test('写权限：配了 apiToken 后无凭据拒绝，Bearer 放行；GET 不�
   assert.equal(page.res.status, 200)
   const read = await run(handler, { url: '/whalesong/api/usage' })
   assert.equal(read.res.status, 200)
+})
+
+test('桥 /bridge/say：默认关；开启后要 token；成功返回投递回执', async () => {
+  const disabled = createApiHandler({ engineFor: () => setup().engine })
+  const off = await run(disabled, {
+    method: 'POST',
+    url: '/whalesong/api/bridge/say',
+    headers: {},
+    body: JSON.stringify({ guest: '小灰', text: '在吗' }),
+  })
+  assert.equal(off.res.status, 403)
+  assert.equal(off.body.reason, 'bridge_disabled')
+
+  const { engine } = setup()
+  const handler = createApiHandler({ engineFor: () => engine, config: { bridge: { enabled: true, token: 'bt' } } })
+  const noToken = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/bridge/say',
+    headers: {},
+    body: JSON.stringify({ guest: '小灰', text: '在吗' }),
+  })
+  assert.equal(noToken.res.status, 403)
+  const withToken = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/bridge/say',
+    headers: { authorization: 'Bearer bt' },
+    body: JSON.stringify({ guest: '小灰', speakerId: 'guest-1', text: '群里的一句话', readFrom: { planId: 'sha256:p' } }),
+  })
+  assert.equal(withToken.res.status, 200)
+  assert.equal(withToken.body.input.guest, '小灰')
+  assert.equal(withToken.body.input.speakerId, 'guest-1')
+  assert.equal(withToken.body.input.readFrom.planId, 'sha256:p')
 })
