@@ -153,6 +153,8 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `transcript.cacheText` | `false` | 开启才落正文副本；默认只存指针 |
 | `transcript.keepDays` | `30` | 指针索引保留天数（最小 7） |
 | `transcript.includeAssistant` | `true` | 摄入 assistant 原文；只回查，永不作证 |
+| `transcript.cacheText` | `false` | 开启才在 `<stateDir>/transcripts/<sessionId>.body.jsonl` 落正文副本；清理=删这些文件并关掉开关 |
+| `sessionTimelines` | `{}` | 按会话覆盖 timeline：`{ "<sessionId>": "t1" }` |
 | `subagent.enabled` | `false` | `whale_consult` 编排总开关 |
 | `subagent.provider` | `''` | 宿主子代理 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
 | `subagent.model` | `''` | 子代理模型 id（以供应商实际为准） |
@@ -172,4 +174,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 173 例
+- `node --test` — 177 例

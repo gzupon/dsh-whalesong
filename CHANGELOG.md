@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.36.0 — 2026-12-05
+
+原文只读接入补完（timeline 聚合 / 正文副本 / 保留期）：
+
+- 摄入把服务侧 timelineId 写进指针；`config.sessionTimelines` 可按会话覆盖。跨会话共享 = 两条会话绑同一 timeline。
+- `/transcript/tail` 可只给 timeline（服务侧映射），把同 timeline 的会话聚合后按 `at` 排序；`since/until/includeAssistant` 可用；双帽与审计不变。
+- `cacheText=true` 才落 `<stateDir>/transcripts/<sessionId>.body.jsonl`（默认不落）；源文件没了可退回副本读；落副本写审计。
+- `keepDays`（默认 30，最小 7）只清指针索引；status 增 `transcripts` 计数（指针/会话/timeline/正文副本/echoed）。
+- 修 `pruneTranscriptIndex` 对 ISO 时间串的解析。
+- 测试 173 → **177**。
+
 ## 0.35.0 — 2026-12-05
 
 P4 页面裁定入口、tokens 台账、生命周期与冲突裁定：

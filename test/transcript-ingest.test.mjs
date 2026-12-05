@@ -15,17 +15,18 @@ function writeSession(root, id, events) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(frames))
 }
 
-const header = { type: 'session', version: 4, id: 's1', createdAt: 1 }
+const header = { type: 'session', version: 4, id: 's1', createdAt: Date.parse('2026-12-05T00:00:00Z') }
+const T0 = Date.parse('2026-12-05T00:00:00Z')
 
 test('transcript-ingest：只抽 user/assistant 文本，跳过 system-reminder', () => {
   const root = tempDir('sessions-'); const state = tempDir('state-')
   try {
     writeSession(root, 's1', [
       header,
-      { type: 'user/message', seq: 1, time: 1000, data: { content: [{ type: 'text', text: '晚饭吃香菜吗' }] } },
-      { type: 'user/message', seq: 2, time: 1001, data: { content: [{ type: 'text', text: '<system-reminder>x</system-reminder>' }] } },
-      { type: 'assistant/message', seq: 3, time: 1002, data: { content: [{ type: 'text', text: '不吃' }], source: { provider: 'p', model: 'm' } } },
-      { type: 'tool/result', seq: 4, time: 1003, data: { content: [{ type: 'text', text: 'tool' }] } },
+      { type: 'user/message', seq: 1, time: T0 + 1000, data: { content: [{ type: 'text', text: '晚饭吃香菜吗' }] } },
+      { type: 'user/message', seq: 2, time: T0 + 1001, data: { content: [{ type: 'text', text: '<system-reminder>x</system-reminder>' }] } },
+      { type: 'assistant/message', seq: 3, time: T0 + 1002, data: { content: [{ type: 'text', text: '不吃' }], source: { provider: 'p', model: 'm' } } },
+      { type: 'tool/result', seq: 4, time: T0 + 1003, data: { content: [{ type: 'text', text: 'tool' }] } },
     ])
     const result = ingestTranscripts({ sessionsRoot: root, stateDir: state, now: '2026-12-05T00:00:00Z' })
     assert.equal(result.ok, true)
@@ -48,7 +49,7 @@ test('transcript-ingest：S13 命中标 echoed；不认识的版本整体拒读'
   const root = tempDir('sessions-'); const state = tempDir('state-')
   try {
     const text = '主人不吃香菜，这是注入的原文'
-    writeSession(root, 's2', [header, { type: 'user/message', seq: 1, time: 1000, data: { content: [{ type: 'text', text }] } }])
+    writeSession(root, 's2', [header, { type: 'user/message', seq: 1, time: T0 + 1000, data: { content: [{ type: 'text', text }] } }])
     const result = ingestTranscripts({ sessionsRoot: root, stateDir: state, echoRanges: [injectedRanges(text)], now: '2026-12-05T00:00:00Z' })
     const index = fs.readFileSync(path.join(state, 'transcripts', 'index.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     assert.equal(index[0].echoed, true)

@@ -33,6 +33,8 @@
         egressOptIn: false
         # principal→timeline 映射：跨会话共享只靠它，不靠目录或会话 id 前缀
         principalTimelines: {}
+        # 按会话覆盖 timeline（可选）：{ "<sessionId>": "t1" }
+        sessionTimelines: {}
         # 原文只读接入：默认关，只写指针；cacheText 才落正文副本
         transcript:
           enabled: false
@@ -40,6 +42,7 @@
           cacheText: false
           keepDays: 30
           includeAssistant: true
+          limitSessions: 50
         # 子代理编排（whale_consult）：provider 由宿主/供应商决定，留空即禁用
         subagent:
           enabled: false
