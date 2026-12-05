@@ -213,7 +213,7 @@ tool({
 
 tool({
   name: 'memory_write',
-  description: 'Validate a candidate memory/event against write policy: size caps, trust tier, duplicate fingerprint, content echo, private/group sharePolicy. Dry-run by default; apply=true only appends it to the pending queue for adjudication, never directly into cards.',
+  description: 'Validate a candidate memory/event against write policy: size caps, trust tier, duplicate fingerprint, content echo, private/group sharePolicy. Subagent writes (clientKind=subagent) land in the subagent partition only, with evidence hints verified against dsh-fish events or tx_ transcript pointers; lineage is recorded through readFrom. Dry-run by default; apply=true only appends it to the pending queue for human adjudication, never directly into cards.',
   parameters: {
     type: 'object',
     properties: {
@@ -225,6 +225,29 @@ tool({
       sharePolicy: { type: 'string', enum: ['owner_private', 'conversation_private', 'group_visible'] },
       conversation: { type: 'string', description: 'Conversation id; null for owner-wide.' },
       apply: { type: 'boolean', description: 'Append accepted candidate to the pending queue. Defaults to false.' },
+      evidenceHints: {
+        type: 'array',
+        description: 'Hints only: sourceId of a dsh-fish event (fish:ev_…/evt_…) or tx_ transcript pointer; tx hints need textSha256. Unverified hints downgrade to model_inference.',
+        items: {
+          type: 'object',
+          properties: {
+            sourceId: { type: 'string' },
+            textSha256: { type: 'string' },
+            at: { type: 'string' },
+          },
+          required: ['sourceId'],
+        },
+      },
+      readFrom: {
+        type: 'object',
+        description: 'Plan lineage: { planId, revision, recordIds }. Required for subagent writes to be adjudicated without lineage_echo.',
+        properties: {
+          planId: { type: 'string' },
+          revision: { type: 'integer' },
+          recordIds: { type: 'array', items: { type: 'string' } },
+        },
+      },
+      modelId: { type: 'string', description: 'Subagent model id (origin becomes subagent:<modelId>).' },
     },
     required: ['text'],
   },
@@ -238,6 +261,9 @@ tool({
     sharePolicy: args?.sharePolicy ?? 'owner_private',
     conversation: args?.conversation ?? null,
     apply: args?.apply === true,
+    evidenceHints: Array.isArray(args?.evidenceHints) ? args.evidenceHints : [],
+    readFrom: args?.readFrom && typeof args.readFrom === 'object' ? args.readFrom : null,
+    modelId: args?.modelId == null ? null : String(args.modelId),
     request: currentRequest(),
   }),
 })
@@ -245,20 +271,25 @@ tool({
 
 tool({
   name: 'memory_confirm',
-  description: 'List or adjudicate ingest proposals. action=list shows pending proposals; confirm applies a create/revise/stale proposal into the ledger; reject drops it. Nothing is activated without confirm.',
+  description: 'List or adjudicate pending proposals. action=list shows ingest proposals plus subagent write candidates (with lineage); confirm applies a create/revise/stale proposal into the ledger, or approves a pending-… write into the subagent partition (lineage_echo refuses); reject drops an ingest proposal or retracts a write candidate. Nothing is activated without confirm.',
   parameters: {
     type: 'object',
     properties: {
       action: { type: 'string', enum: ['list', 'confirm', 'reject'], description: 'Defaults to list.' },
-      proposalId: { type: 'string', description: 'Proposal id for confirm/reject.' },
+      proposalId: { type: 'string', description: 'Proposal id for confirm/reject (pending-… ids are subagent write candidates).' },
     },
     required: ['action'],
   },
   output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
   execute: (args) => {
     const engine = engineFor()
-    if ((args?.action ?? 'list') === 'list') return engine.listProposals()
-    return engine.confirmProposal(String(args?.proposalId ?? ''), { action: String(args?.action ?? 'confirm') })
+    const action = String(args?.action ?? 'list')
+    if (action === 'list') return engine.listProposals()
+    const proposalId = String(args?.proposalId ?? '')
+    if (proposalId.startsWith('pending-')) {
+      return engine.confirmWriteProposal(proposalId, { action: action === 'reject' ? 'reject' : 'approve' })
+    }
+    return engine.confirmProposal(proposalId, { action })
   },
 })
 

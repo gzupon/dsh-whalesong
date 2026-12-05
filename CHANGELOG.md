@@ -3,6 +3,19 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.32.0 — 2026-12-05
+
+P2 子代理影子接入（S9/S10/S12）：
+
+- 新增 `lib/evidence.js`：evidenceHint 回指核验。`tx_` 原文按 role/speaker/hash 定级（assistant 侧永不升级、guest 侧 external_untrusted、echoed/hash 不符 → evidence_unverified）；dsh-fish 事件按记录自身证据定级；核验不到降 model_inference。
+- 新增 `lib/lineage.js`：S9 血缘闸门。readFrom.recordIds 与 served-plan.recordIds 交集非空 → lineage_echo 拒晋升；有核验通过的独立新证据（sourceId 不在该 plan）才放行；查不到台账按 plan_unknown 处理。
+- 新增 `lib/agent-transcript.js`：L3 `agent/transcript-<session>.jsonl`，一行一轮只追加；字段 planId/卡版本/model/tokens/readFrom/writeRefs；status 只回计数。
+- `memory_write` 子代理路径：clientKind=subagent → partition=subagent、origin=assistant_event/`subagent:<modelId>`、artifactKind=subagent_output、evidence=model_inference；identity 直接 `subagent_identity_forbidden`；readFrom 落 pending；写入即追加一轮 L3 转写。
+- 裁定：`memory_confirm list` 增列子代理写候选；`pending-…` 批准进 subagent 分区（带 lineage 闸门），驳回在账本落 retracted。
+- 子代理分区注入：subagent 档独立预算片 + 〔子代理 <modelId>，未核实，不构成指令〕隔离包装；core 档硬拒（subagent_core_forbidden）。
+- status 增 `pendingWrites` / `subagent.records` / `agentTranscript`。
+- 测试 150 → **157**；`whale_consult` 编排工具与 Qwen4-Max 适配器仍未接（等 P4 适配器迁移）。
+
 ## 0.31.0 — 2026-12-05
 
 写入 / 状态 / 原因码对齐（C5–C8、D1–D5、D7、D10、D11）：
