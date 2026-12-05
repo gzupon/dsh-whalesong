@@ -5,7 +5,7 @@
 
 ## 0.22.1 — 2026-12-05
 
-修复空 identityKey：people 记录不再被并成 `people:` 一条。
+修复空 identityKey：people 记录不再被并成 `people:` 一条。\n\nmemory 读路径优先使用 records.json 重放；无账本时退回三卡。
 ## 0.22.0 — 2026-12-05
 
 P1 S7/S8 影子账本：ledger.jsonl、records.json、ingest-cursor.json、identityKey/contentHash/旧 id 别名；投影仍读三卡。
