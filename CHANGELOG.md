@@ -3,6 +3,13 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.21.0 — 2026-12-05
+
+P0 S11 出境闸纯函数层：默认关、sharePolicy 白名单、conversation_private 永不出境、脱敏；本地注入不变。
+
+## 0.20.0 — 2026-12-04
+
+P2 B6/B7：hardBoundary 全入选；diary/works/notes 归 memory。
 ## 0.19.0 — 2026-12-04
 
 P1 B1–B5：回退 +8 只整串计一次、reserve 按 B_eff、event type 保留、confidence 取最大值、相关性分母 query.size。
