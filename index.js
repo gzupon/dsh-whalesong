@@ -6,10 +6,10 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=33'
-import { detectEstimator } from './lib/estimator.js?rev=33'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=33'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=33'
+import { FishMemory } from './lib/engine.js?rev=34'
+import { detectEstimator } from './lib/estimator.js?rev=34'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=34'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=34'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -482,7 +482,7 @@ tool({
         const dispose = server.register({
           kind: 'prefix',
           path: prefix,
-          handler: createApiHandler({ engineFor, prefix }),
+          handler: createApiHandler({ engineFor, prefix, config }),
         })
         if (typeof dispose !== 'function') return
         if (typeof ctx.effect === 'function') {

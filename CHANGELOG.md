@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.37.0 — 2026-12-05
+
+P4 受控写入端点（§16）：
+
+- 新写端点：`POST /propose`、`/confirm`、`/revise`、`/retract`、`/resolve`、`/purge`、`/ingest`；都支持 `expectedRevision` / `idempotencyKey` / `actor`，冲突 409、校验失败 400。
+- `/revise`：新记录 supersedes 旧记录、旧记录转 superseded，新内容仍过 validateWrite；内容不变 → duplicate_content。
+- `/retract`：状态转 retracted（可追溯）；`/purge`：账本 op=purge + `tombstones.json` 留 `{id,hash,at}`，只清记录不触原文。
+- `/ingest`：会话原文走增量摄入；dsh-fish 是只读源，返回 not_ready 指向 fish_build。
+- 写权限：新增可选 `config.apiToken`；配置后浏览器同源或 `Authorization: Bearer` 才放行，无凭据 403。`createApiHandler` 接收 config。
+- 账本重放支持 `op=purge`；测试 177 → **180**。
+
 ## 0.36.0 — 2026-12-05
 
 原文只读接入补完（timeline 聚合 / 正文副本 / 保留期）：

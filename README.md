@@ -111,6 +111,12 @@ GET  <prefix>/search?q=…&limit=6
 GET  <prefix>/pending
 GET  <prefix>/usage
 POST <prefix>/pending/adjudicate   { "queue": "write|ingest", "id": "…", "action": "approve|reject|confirm" }
+POST <prefix>/propose   { "text": "…", "kind": "memory", "evidenceHints": [], "readFrom": {} }
+POST <prefix>/revise    { "id": "mem_…", "text": "…" }
+POST <prefix>/retract   { "id": "mem_…", "reason": "…" }
+POST <prefix>/resolve   { "winnerId": "mem_…", "loserIds": ["mem_…"], "decision": "supersede|retract" }
+POST <prefix>/purge     { "id": "mem_…" }
+POST <prefix>/ingest    { "source": "session-transcript" }
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
 ```
 
@@ -147,6 +153,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `hostContextWindow` | 无 | 拿不到宿主窗口时的回退值 |
 | `hostOverheadTokens` | `0` | 宿主包装开销 W |
 | `egressOptIn` | `false` | 出境总闸；默认关，未 opt-in 不产生任何出境计划 |
+| `apiToken` | `''` | 配了之后写端点要求浏览器同源或 `Authorization: Bearer …` |
 | `principalTimelines` | `{}` | 服务侧 principal→timeline 映射（`{ "main": "t1" }`）；跨会话共享只靠它 |
 | `transcript.enabled` | `false` | 原文只读接入总开关 |
 | `transcript.sessionsRoot` | `~/.dsh/sessions` | 宿主会话目录（只读） |
@@ -174,4 +181,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 177 例
+- `node --test` — 180 例

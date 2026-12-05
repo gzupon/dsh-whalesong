@@ -55,6 +55,12 @@ function setup() {
     usageSummary: () => ({ ok: true, entries: 3, usedTokens: 120 }),
     confirmWriteProposal: (id, options) => ({ ok: id === 'pending-1', action: options.action, queue: 'write' }),
     confirmProposal: (id, options) => ({ ok: id === 'prop-1', action: options.action, queue: 'ingest' }),
+    writeCandidate: (input) => ({ ok: true, status: 'accepted', pending: { id: 'pending-2', partition: 'core' }, input }),
+    reviseRecord: (input) => ({ ok: true, ...input }),
+    retractRecord: (input) => ({ ok: true, ...input }),
+    resolveConflict: (input) => ({ ok: true, ...input }),
+    purgeRecord: (input) => ({ ok: true, ...input }),
+    ingestSource: (input) => ({ ok: true, ...input }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -262,4 +268,58 @@ test('裁定与台账端点：GET /pending、/usage；POST /pending/adjudicate',
     body: '{}',
   })
   assert.equal(missing.res.status, 400)
+})
+
+test('写端点：/propose /revise /retract /resolve /purge /ingest 透传参数', async () => {
+  const { handler } = setup()
+  const headers = { host: 'h', origin: 'http://h' }
+  const propose = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/propose',
+    headers,
+    body: JSON.stringify({ text: '候选', kind: 'memory', evidenceHints: [{ sourceId: 'fish:ev_heard_1' }], readFrom: { planId: 'sha256:p' }, expectedRevision: 3, idempotencyKey: 'k1', actor: 'tester' }),
+  })
+  assert.equal(propose.res.status, 200)
+  assert.equal(propose.body.input.text, '候选')
+  assert.equal(propose.body.input.evidenceHints[0].sourceId, 'fish:ev_heard_1')
+  assert.equal(propose.body.input.expectedRevision, 3)
+
+  const revise = await run(handler, { method: 'POST', url: '/whalesong/api/revise', headers, body: JSON.stringify({ id: 'mem_1', text: '新的' }) })
+  assert.equal(revise.body.id, 'mem_1')
+  assert.equal(revise.body.text, '新的')
+
+  const retract = await run(handler, { method: 'POST', url: '/whalesong/api/retract', headers, body: JSON.stringify({ id: 'mem_1', reason: '作废' }) })
+  assert.equal(retract.body.reason, '作废')
+
+  const resolve = await run(handler, { method: 'POST', url: '/whalesong/api/resolve', headers, body: JSON.stringify({ winnerId: 'mem_1', loserIds: ['mem_2'], decision: 'retract' }) })
+  assert.equal(resolve.body.decision, 'retract')
+
+  const purge = await run(handler, { method: 'POST', url: '/whalesong/api/purge', headers, body: JSON.stringify({ id: 'mem_2' }) })
+  assert.equal(purge.body.id, 'mem_2')
+
+  const ingest = await run(handler, { method: 'POST', url: '/whalesong/api/ingest', headers, body: JSON.stringify({ source: 'session-transcript' }) })
+  assert.equal(ingest.body.source, 'session-transcript')
+})
+
+test('写权限：配了 apiToken 后无凭据拒绝，Bearer 放行；GET 不受影响', async () => {
+  const { engine } = setup()
+  const handler = createApiHandler({ engineFor: () => engine, config: { apiToken: 'secret' } })
+  const noAuth = await run(handler, { method: 'POST', url: '/whalesong/api/retract', headers: {}, body: JSON.stringify({ id: 'mem_1' }) })
+  assert.equal(noAuth.res.status, 403)
+  const bearer = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/retract',
+    headers: { authorization: 'Bearer secret' },
+    body: JSON.stringify({ id: 'mem_1' }),
+  })
+  assert.equal(bearer.res.status, 200)
+  const page = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/retract',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ id: 'mem_1' }),
+  })
+  assert.equal(page.res.status, 200)
+  const read = await run(handler, { url: '/whalesong/api/usage' })
+  assert.equal(read.res.status, 200)
 })

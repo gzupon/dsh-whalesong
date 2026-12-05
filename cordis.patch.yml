@@ -29,6 +29,8 @@
         # 宿主窗口/非记忆开销；null = 不启用宿主钳制
         hostContextWindow: null
         hostOverheadTokens: 0
+        # 写端点凭据：留空 = 只认同源；配了之后浏览器同源或 Bearer 才行
+        apiToken: ''
         # 出境总闸：默认关；开启后仍受 sharePolicy 白名单约束
         egressOptIn: false
         # principal→timeline 映射：跨会话共享只靠它，不靠目录或会话 id 前缀

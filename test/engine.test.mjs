@@ -694,3 +694,45 @@ test('reviewMemories：按证据复核期标 stale，不删记录', () => {
     teardown(env)
   }
 })
+
+test('受控写入：revise supersedes 旧记录；retract 进隔离；purge 留墓碑（§16）', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const base = conversationRecord({
+      id: 'mem_w1',
+      kind: 'memory',
+      text: '原来的说法',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+      evidence: [{ sourceId: 'evt_w1', kind: 'user_implicit', at: '2026-12-01T00:00:00.000Z' }],
+    })
+    appendLedger(env.stateDir, [{ schema: 'whalesong/ledger@1', op: 'upsert', at: new Date(NOW).toISOString(), revision: 90, record: base }])
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const revised = fresh.reviseRecord({ id: 'mem_w1', text: '改过的说法', actor: 'tester' })
+    assert.equal(revised.ok, true)
+    assert.deepEqual(revised.record.relations.supersedes, ['mem_w1'])
+    const afterRevise = JSON.parse(fs.readFileSync(path.join(env.stateDir, 'ledger', 'records.json'), 'utf8'))
+    assert.equal(afterRevise.records.find((row) => row.id === 'mem_w1').status, 'superseded')
+    assert.ok(afterRevise.records.some((row) => row.text === '改过的说法'))
+    assert.equal(fresh.reviseRecord({ id: 'mem_w1', text: '原来的说法' }).reason, 'duplicate_content')
+    assert.equal(fresh.retractRecord({ id: 'mem_w1', expectedRevision: 1 }).reason, 'revision_conflict')
+
+    const retracted = fresh.retractRecord({ id: 'mem_w1', reason: '作废' })
+    assert.equal(retracted.ok, true)
+    assert.equal(retracted.status, 'retracted')
+    assert.equal(fresh.recallById('mem_w1').ok, false)
+
+    const newId = revised.record.id
+    const purged = fresh.purgeRecord({ id: newId })
+    assert.equal(purged.ok, true)
+    const tombstones = JSON.parse(fs.readFileSync(path.join(env.stateDir, 'tombstones.json'), 'utf8'))
+    assert.ok(tombstones.tombstones.some((row) => row.id === newId && row.hash))
+    const reloaded = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const afterPurge = JSON.parse(fs.readFileSync(path.join(env.stateDir, 'ledger', 'records.json'), 'utf8'))
+    assert.equal(afterPurge.records.some((row) => row.id === newId), false)
+    assert.equal(reloaded.status().audit.last.action, 'purge')
+    assert.equal(fresh.ingestSource({ source: 'dsh-fish' }).reason, 'not_ready')
+  } finally {
+    teardown(env)
+  }
+})
