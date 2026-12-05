@@ -811,7 +811,10 @@ window.__ModuleLoader__.load({
           pendingWrites.map(function (row, index) {
             var origin = obj(row.origin) || {}
             var lineage = obj(row.lineage) || {}
-            var meta = [str(origin.pluginId, 'subagent'), str(row.trustTier, 'model_generated')]
+            var isMerge = row.queue === 'merge'
+            var meta = isMerge
+              ? ['合并证据', str(origin.targetId, '—')]
+              : [str(origin.pluginId, 'subagent'), str(row.trustTier, 'model_generated')]
             if (lineage.hit) meta.push('血缘命中')
             return h(
               'div',
@@ -827,7 +830,7 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   disabled: state.busy,
                   onClick: function () { adjudicate('write', row.id, 'approve') },
-                }, '批准进子代理'),
+                }, isMerge ? '批准合并' : '批准进子代理'),
                 h('button', {
                   className: 'fm-btn fm-btn-warn',
                   type: 'button',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { FishMemory, tokenize } from '../lib/engine.js'
+import { FishMemory, readPendingWrites, tokenize } from '../lib/engine.js'
 import { fallbackEstimator } from '../lib/estimator.js'
 import { createEstimatorRegistry } from '../lib/estimator-registry.js'
 import { makeCard } from '../lib/seal.js'
@@ -770,6 +770,40 @@ test('S4：计划缓存按 scope/clientKind 隔离，切换客户端不把对方
     const localB = env.engine.project({ taskText: '林间', request: { clientKind: 'local' } })
     assert.equal(localB.planId, localA.planId)
     assert.equal(env.engine.planSignal, null)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('C7：重复内容带独立新证据 → merge 提案；批准并入原记录，不新建', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const original = conversationRecord({
+      id: 'mem_dup',
+      kind: 'memory',
+      text: '重复的那条记忆',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+      evidence: [{ sourceId: 'evt_orig', kind: 'user_explicit', at: '2026-12-01T00:00:00.000Z' }],
+    })
+    appendLedger(env.stateDir, [{ schema: 'whalesong/ledger@1', op: 'upsert', at: new Date(NOW).toISOString(), revision: 95, record: original }])
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const proposed = fresh.writeCandidate({ text: '重复的那条记忆', apply: true })
+    assert.equal(proposed.ok, true)
+    assert.equal(proposed.status, 'merge')
+    assert.equal(proposed.pending.queue, 'merge')
+    const pending = readPendingWrites(env.stateDir)
+    assert.equal(pending[0].queue, 'merge')
+    assert.equal(pending[0].targetId, 'mem_dup')
+    const approved = fresh.confirmWriteProposal(proposed.pending.id, { action: 'approve' })
+    assert.equal(approved.ok, true)
+    assert.equal(approved.queue, 'merge')
+    const records = JSON.parse(fs.readFileSync(path.join(env.stateDir, 'ledger', 'records.json'), 'utf8'))
+    const same = records.records.filter((row) => row.text === '重复的那条记忆')
+    assert.equal(same.length, 1)
+    assert.equal(same[0].evidence.length, 2)
+    assert.equal(same[0].confidence, 0.95)
+    assert.equal(readPendingWrites(env.stateDir).length, 0)
   } finally {
     teardown(env)
   }
