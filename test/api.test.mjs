@@ -61,6 +61,7 @@ function setup() {
     resolveConflict: (input) => ({ ok: true, ...input }),
     purgeRecord: (input) => ({ ok: true, ...input }),
     ingestSource: (input) => ({ ok: true, ...input }),
+    promoteToCore: (input) => ({ ok: true, ...input }),
     bridgeSay: (input) => ({ ok: true, pending: { id: 'pending-3' }, input }),
     build: ({ force }) => {
       calls.push(Boolean(force))
@@ -355,4 +356,25 @@ test('桥 /bridge/say：默认关；开启后要 token；成功返回投递回�
   assert.equal(withToken.body.input.guest, '小灰')
   assert.equal(withToken.body.input.speakerId, 'guest-1')
   assert.equal(withToken.body.input.readFrom.planId, 'sha256:p')
+})
+
+test('core 晋升端点：/promote 要求显式 confirmation', async () => {
+  const { handler } = setup()
+  const headers = { host: 'h', origin: 'http://h' }
+  const promoted = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/promote',
+    headers,
+    body: JSON.stringify({ id: 'mem_1', confirmation: true, actor: 'owner' }),
+  })
+  assert.equal(promoted.res.status, 200)
+  assert.equal(promoted.body.id, 'mem_1')
+  assert.equal(promoted.body.confirmation, true)
+  const missing = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/promote',
+    headers,
+    body: JSON.stringify({ id: 'mem_1' }),
+  })
+  assert.equal(missing.body.confirmation, false)
 })

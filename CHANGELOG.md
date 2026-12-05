@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.40.0 — 2026-12-05
+
+P5 MCP 映射：
+
+- 新增 `mcp/server.mjs`：零依赖 stdio MCP 服务，映射 whalesong.status/project/recall/search/propose/confirm/ingest 到本机 HTTP API；支持 `DSH_WHALESONG_API` 与可选 `DSH_WHALESONG_TOKEN`。
+- 明令不映射 `/transcript/tail`（原文不出境、不出本机）；`timeline` 与 profile/owner/principal 不接受外部自报。
+- 新增 `mcp/README.md` 与 `mcp/cordis.patch.yml` 配置模板（stdio + @deepseek-ai/dsh-mcp-client）；package.json 增 `./mcp` 出口与 `mcp` 发布文件。
+- 核心晋升：`POST /promote` + `engine.promoteToCore`；子代理/桥候选进 core 必须显式 `confirmation:true` + 至少一条核验通过的证据；identity 仍禁晋升；模型不能自行晋升。
+- 写候选补稳定 id（避免账本重放并到空身份键）。
+- 测试 189 → **196**。
+
 ## 0.39.0 — 2026-12-05
 
 P5 可选闭环：桥 /say（guest 投递）：

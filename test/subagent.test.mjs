@@ -7,6 +7,7 @@ import { evidenceRowOf, tierOfFishRecord, verifyEvidenceHints } from '../lib/evi
 import { lineageVerdict } from '../lib/lineage.js'
 import { agentTranscriptPath, agentTranscriptStatus, appendAgentTranscript, readAgentTranscripts } from '../lib/agent-transcript.js'
 import { recordServedPlan } from '../lib/served-plan.js'
+import { appendLedger } from '../lib/ledger.js'
 import { applyLayerOverheads, budgetPlan, buildFittedPlan, promptText } from '../lib/plan.js'
 import { FishMemory, readPendingWrites } from '../lib/engine.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
@@ -242,4 +243,58 @@ test('子代理分片：subagent 档带〔子代理〕标签与隔离包装，�
   const layer = fitted.plan.layers.find((row) => row.id === 'subagent')
   assert.equal(layer.allocatedTokens, 320)
   assert.equal(layer.selectedIds.length, 1)
+})
+
+test('core 晋升：需显式确认 + 证据核验；模型不能自行晋升', () => {
+  const env = setup()
+  try {
+    const plain = env.engine.writeCandidate({
+      text: '没有核验证据的子代理记忆',
+      modelId: 'qwen-max',
+      request: { clientKind: 'subagent' },
+      apply: true,
+    })
+    const approved = env.engine.confirmWriteProposal(plain.pending.id, { action: 'approve' })
+    assert.equal(approved.ok, true)
+    assert.equal(env.engine.promoteToCore({ id: approved.record.id }).reason, 'not_ready')
+    assert.equal(env.engine.promoteToCore({ id: approved.record.id, confirmation: true }).reason, 'evidence_unverified')
+
+    const verified = env.engine.writeCandidate({
+      text: '带核验证据的子代理记忆',
+      modelId: 'qwen-max',
+      evidenceHints: [{ sourceId: 'fish:ev_heard_1' }],
+      request: { clientKind: 'subagent' },
+      apply: true,
+    })
+    const approvedVerified = env.engine.confirmWriteProposal(verified.pending.id, { action: 'approve' })
+    assert.equal(approvedVerified.ok, true)
+    const promoted = env.engine.promoteToCore({ id: approvedVerified.record.id, confirmation: true, actor: 'owner' })
+    assert.equal(promoted.ok, true)
+    assert.equal(promoted.record.partition, 'core')
+    assert.equal(env.engine.promptInfo().text.includes('带核验证据的子代理记忆'), true)
+    assert.equal(env.engine.status().audit.last.action, 'promote-core')
+
+    const identityId = 'mem_identity_probe'
+    appendLedger(env.stateDir, [{
+      schema: 'whalesong/ledger@1',
+      op: 'upsert',
+      at: '2026-12-05T00:00:00.000Z',
+      revision: 900,
+      record: {
+        id: identityId,
+        kind: 'identity',
+        partition: 'subagent',
+        text: '子代理不能晋升身份',
+        status: 'active',
+        scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+        evidence: [{ sourceId: 'fish:ev_heard_1', kind: 'user_explicit', verified: true }],
+        origin: { kind: 'assistant_event', pluginId: 'subagent:qwen-max', artifactKind: 'subagent_output' },
+        trustTier: 'user_asserted',
+        relations: { supersedes: [], contradicts: [], derivedFrom: [] },
+      },
+    }])
+    assert.equal(env.engine.promoteToCore({ id: identityId, confirmation: true }).reason, 'subagent_identity_forbidden')
+  } finally {
+    teardown(env)
+  }
 })

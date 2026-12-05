@@ -1,0 +1,25 @@
+# 鲸歌 · MCP 客户端配置模板
+#
+# 这是一个「只含配置」的 bundle 片段：把它放进一个独立 bundle 的
+# cordis.patch.yml，装进 profile，就会多一个 mcp__whalesong__* 工具面。
+#
+# 装之前把两个占位符换掉：
+#   <仓库绝对路径>  = 本包所在的绝对路径（含 mcp/server.mjs）
+#   <Web 端口>      = dsh web 实际端口（页面 URL 里那个）
+#
+# 注意：MCP 工具不映射 /transcript/tail；原文不出境、不出本机。
+
+- insert:
+    - id: whalesong-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: whalesong
+        transport: stdio
+        command: node
+        args:
+          - '<仓库绝对路径>/mcp/server.mjs'
+        env:
+          DSH_WHALESONG_API: 'http://127.0.0.1:<Web 端口>/whalesong/api'
+          # 配了 config.apiToken 就填同一个口令；否则留空
+          DSH_WHALESONG_TOKEN: ''
+        failOnStartupError: true

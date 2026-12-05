@@ -116,6 +116,7 @@ POST <prefix>/revise    { "id": "mem_…", "text": "…" }
 POST <prefix>/retract   { "id": "mem_…", "reason": "…" }
 POST <prefix>/resolve   { "winnerId": "mem_…", "loserIds": ["mem_…"], "decision": "supersede|retract" }
 POST <prefix>/purge     { "id": "mem_…" }
+POST <prefix>/promote   { "id": "mem_…", "confirmation": true }
 POST <prefix>/ingest    { "source": "session-transcript" }
 POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
@@ -172,6 +173,11 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `bridge.enabled` | `false` | 桥 `/say` 总开关（默认关） |
 | `bridge.token` | `''` | 开启后外部进程必须带的 Bearer token |
 
+## MCP 映射
+
+`mcp/server.mjs` 是一个零依赖的 stdio MCP 服务，把 `whalesong.status / project / recall / search / propose / confirm / ingest` 接到本机 HTTP API（详见 [mcp/README.md](mcp/README.md)）。
+**不映射 `/transcript/tail`**：原文不出境、不出本机。配置模板在 `mcp/cordis.patch.yml`。
+
 ## 边界
 
 - 不写 `dsh-fish` 的任何文件；不直接调模型；没有定时器、成长循环。子代理要调模型，只经宿主原生子代理编排。
@@ -186,4 +192,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 189 例
+- `node --test` — 196 例
