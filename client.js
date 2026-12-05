@@ -310,7 +310,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.27.1 · 读 dsh-fish → 三卡 → 只读'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.27.2 · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
