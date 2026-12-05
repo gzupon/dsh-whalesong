@@ -99,7 +99,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -220,6 +220,26 @@ tool({
     conversation: args?.conversation ?? null,
     apply: args?.apply === true,
   }),
+})
+
+
+tool({
+  name: 'memory_confirm',
+  description: 'List or adjudicate ingest proposals. action=list shows pending proposals; confirm applies a create/revise/stale proposal into the ledger; reject drops it. Nothing is activated without confirm.',
+  parameters: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['list', 'confirm', 'reject'], description: 'Defaults to list.' },
+      proposalId: { type: 'string', description: 'Proposal id for confirm/reject.' },
+    },
+    required: ['action'],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => {
+    const engine = engineFor()
+    if ((args?.action ?? 'list') === 'list') return engine.listProposals()
+    return engine.confirmProposal(String(args?.proposalId ?? ''), { action: String(args?.action ?? 'confirm') })
+  },
 })
 
 // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /

@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { appendLedger, contentHashOf, readLedger, readRecords } from '../lib/ledger.js'
+import { appendProposals, applyProposal, listProposals } from '../lib/commit.js'
+import { tempDir, removeDir } from './helpers.mjs'
+
+const at = '2026-12-05T00:00:00Z'
+
+test('proposals：create confirm 后入账为 active，reject 移除', () => {
+  const dir = tempDir('commit-')
+  try {
+    appendProposals(dir, [{
+      state: 'new', op: 'propose_create', at, revision: 1,
+      record: { id: 'mem-new', identityKey: 'notes:n1', source: 'notes', key: 'n1', kind: 'memory', text: '买牛奶', contentHash: contentHashOf('买牛奶') },
+    }])
+    const pending = listProposals(dir)
+    assert.equal(pending.length, 1)
+    assert.equal(pending[0].proposalId.startsWith('sha256:'), true)
+    const applied = applyProposal(dir, pending[0].proposalId, { action: 'confirm', at })
+    assert.equal(applied.ok, true)
+    const records = readRecords(dir)
+    assert.equal(records.records[0].status, 'active')
+    assert.equal(records.records[0].text, '买牛奶')
+  } finally { removeDir(dir) }
+})
+
+test('proposals：revise confirm 写 superseded 状态；reject 不入账', () => {
+  const dir = tempDir('commit-')
+  try {
+    appendLedger(dir, [{
+      schema: 'whalesong/ledger@1', op: 'upsert', at, revision: 1,
+      record: { id: 'mem-old', identityKey: 'people:林间', source: 'people', key: '林间', kind: 'memory', text: '旧内容', status: 'active', contentHash: contentHashOf('旧内容') },
+    }])
+    appendProposals(dir, [{
+      state: 'changed', op: 'propose_revise', at, revision: 2, oldId: 'mem-old',
+      record: { id: 'mem-new', identityKey: 'people:林间', source: 'people', key: '林间', kind: 'memory', text: '新内容', contentHash: contentHashOf('新内容'), relations: { supersedes: ['mem-old'] } },
+    }])
+    const proposal = listProposals(dir)[0]
+    const applied = applyProposal(dir, proposal.proposalId, { action: 'confirm', at })
+    assert.equal(applied.ok, true)
+    const entries = readLedger(dir).entries
+    assert.ok(entries.some((entry) => entry.op === 'status' && entry.status === 'superseded'))
+    assert.equal(readRecords(dir).records[0].text, '新内容')
+
+    appendProposals(dir, [{
+      state: 'new', op: 'propose_create', at, revision: 3,
+      record: { id: 'mem-bad', identityKey: 'notes:n2', source: 'notes', key: 'n2', kind: 'memory', text: '不要', contentHash: contentHashOf('不要') },
+    }])
+    const rejected = applyProposal(dir, listProposals(dir)[0].proposalId, { action: 'reject' })
+    assert.equal(rejected.ok, true)
+    assert.equal(listProposals(dir).length, 0)
+  } finally { removeDir(dir) }
+})

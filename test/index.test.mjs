@@ -23,7 +23,7 @@ test('apply：注册四个工具 + 一个提示段', () => {
     const ctx = fakeCtx()
     const dispose = apply(ctx, { stateDir, fishDir: fishRoot })
     const names = ctx.toolsList().map((tool) => tool.name).sort()
-    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write'])
+    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_confirm', 'memory_recall', 'memory_write'])
     const section = ctx.sectionDef()
     assert.equal(section.name, 'whalesong')
     assert.equal(section.order, 20)

@@ -3,6 +3,9 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.24.0 — 2026-12-05
+
+提案消费 + confirm 入账：pending、list/confirm/reject、ledger status、`memory_confirm` 工具。
 ## 0.23.0 — 2026-12-05
 
 S7 ingest 四态提案：new/unchanged/changed/missing；只产提案，不写 active；counts 进 cursor/status。
