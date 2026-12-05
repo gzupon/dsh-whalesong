@@ -28,6 +28,11 @@ test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes("'/status'"))
   assert.ok(source.includes("'/prompt'"))
   assert.ok(source.includes("'/build'"))
+  assert.ok(source.includes("'/pending'"))
+  assert.ok(source.includes("'/usage'"))
+  assert.ok(source.includes("'/pending/adjudicate'"))
+  assert.ok(source.includes('待裁定'))
+  assert.ok(source.includes('fm-pending'))
   assert.ok(source.includes('提示段预览'))
   assert.ok(source.includes('fm-attention'))
   assert.ok(source.includes('fm-layers'))
@@ -37,6 +42,11 @@ test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes("'details'"))
   assert.ok(source.includes('运行正常'))
   assert.equal(source.includes('document.body'), false)
+})
+
+test('client.js：API_REV 与 Host 侧同步', async () => {
+  const { API_REV } = await import('../lib/api.js')
+  assert.ok(source.includes('var API_REV = ' + API_REV))
 })
 
 test('package.json：声明了 client 入口与 dsh.client', () => {

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * DSH-WHALESONG · Host 入口
  *
  * 四件事：注册四个工具、挂一个提示段、把配置转成引擎、按候选前缀挂页面接口。
@@ -6,10 +6,10 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=31'
-import { detectEstimator } from './lib/estimator.js?rev=31'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=31'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=31'
+import { FishMemory } from './lib/engine.js?rev=32'
+import { detectEstimator } from './lib/estimator.js?rev=32'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=32'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=32'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -118,7 +118,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_transcript_ingest', 'whale_consult'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_resolve', 'memory_review', 'memory_transcript_ingest', 'whale_consult'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -291,6 +291,50 @@ tool({
     }
     return engine.confirmProposal(proposalId, { action })
   },
+})
+
+tool({
+  name: 'memory_resolve',
+  description: 'Resolve a conflict between memory records: the winner stays active, losers become superseded (or retracted), and both sides drop the contradicts link. Human action; writes ledger entries plus audit.',
+  parameters: {
+    type: 'object',
+    properties: {
+      winnerId: { type: 'string', description: 'Record id that wins.' },
+      loserIds: { type: 'array', items: { type: 'string' }, description: 'Records that lose.' },
+      decision: { type: 'string', enum: ['supersede', 'retract'], description: 'Loser end state. Defaults to supersede.' },
+      expectedRevision: { type: 'integer' },
+      idempotencyKey: { type: 'string' },
+    },
+    required: ['winnerId', 'loserIds'],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => engineFor().resolveConflict({
+    winnerId: String(args?.winnerId ?? ''),
+    loserIds: Array.isArray(args?.loserIds) ? args.loserIds : [],
+    decision: args?.decision === 'retract' ? 'retract' : 'supersede',
+    expectedRevision: args?.expectedRevision ?? null,
+    idempotencyKey: args?.idempotencyKey ?? null,
+  }),
+})
+
+tool({
+  name: 'memory_review',
+  description: 'Lifecycle review (§15): mark active records older than their evidence review period as stale (user/human 180d, tool 90d, external 30d, model 14d). Never deletes; purge stays explicit.',
+  parameters: {
+    type: 'object',
+    properties: {
+      now: { type: 'integer', description: 'Optional epoch ms to review against.' },
+      expectedRevision: { type: 'integer' },
+      idempotencyKey: { type: 'string' },
+    },
+    required: [],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => engineFor().reviewMemories({
+    now: args?.now ?? null,
+    expectedRevision: args?.expectedRevision ?? null,
+    idempotencyKey: args?.idempotencyKey ?? null,
+  }),
 })
 
 tool({

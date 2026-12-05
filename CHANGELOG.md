@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.35.0 — 2026-12-05
+
+P4 页面裁定入口、tokens 台账、生命周期与冲突裁定：
+
+- 页面新增「待裁定」卡：子代理写候选（批准进 subagent / 驳回）与摄入提案（确认入账 / 丢弃）直接点；顶部注意力条会提示待裁定数量。
+- 新端点：`GET /pending`、`GET /usage`、`POST /pending/adjudicate`；API_REV 3 → 4（页面同步）。
+- tokens/成本台账：每次新计划写 `usage.jsonl`（planId/层用量/字符数/客户端档，不记正文）；`/usage` 与 status 摘要可读。
+- 冲突裁定：新工具 `memory_resolve` + `engine.resolveConflict`，赢家留 active、输家 superseded/retracted、双向 contradicts 摘掉。
+- 生命周期复核：新工具 `memory_review` + `engine.reviewMemories`，按证据复核期（180/90/30/14 天）标 stale，不删记录。
+- 测试 168 → **173**。
+
 ## 0.34.0 — 2026-12-05
 
 P4 出境投影与子代理消费（S11）：

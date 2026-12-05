@@ -17,14 +17,26 @@ function fakeCtx(services = {}) {
   }
 }
 
-test('apply：注册九个工具 + 一个提示段', () => {
+test('apply：注册十一个工具 + 一个提示段', () => {
   const fishRoot = makeSource()
   const stateDir = tempDir('fish-state-')
   try {
     const ctx = fakeCtx()
     const dispose = apply(ctx, { stateDir, fishDir: fishRoot })
     const names = ctx.toolsList().map((tool) => tool.name).sort()
-    assert.deepEqual(names, ['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_confirm', 'memory_recall', 'memory_transcript_ingest', 'memory_write', 'whale_consult'])
+    assert.deepEqual(names, [
+      'fish_build',
+      'fish_recall',
+      'fish_status',
+      'fish_verify',
+      'memory_confirm',
+      'memory_recall',
+      'memory_resolve',
+      'memory_review',
+      'memory_transcript_ingest',
+      'memory_write',
+      'whale_consult',
+    ])
     const section = ctx.sectionDef()
     assert.equal(section.name, 'whalesong')
     assert.equal(section.order, 20)

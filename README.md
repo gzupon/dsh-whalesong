@@ -74,6 +74,8 @@ plugin_manager install_bundle  →  <插件目录>
 | `memory_recall` | 读 | 按 id 回查原文；越权统一 not_found |
 | `memory_write` | 写 | 写入校验；`apply` 只进 pending；子代理写入进 subagent 分区（readFrom + evidenceHints） |
 | `memory_confirm` | 写 | 裁定 ingest 提案与子代理写候选（批准/驳回，含血缘闸门） |
+| `memory_resolve` | 写 | 冲突裁定：赢家留 active、输家 superseded/retracted |
+| `memory_review` | 写 | 生命周期复核：按证据复核期标 stale，不删记录 |
 | `memory_transcript_ingest` | 读 | 原文字段指针化摄入；默认关 |
 | `whale_consult` | 写 | 经宿主起一个子代理：下发出境投影计划、回收产出、落 L3 转写；默认关 |
 
@@ -84,6 +86,7 @@ plugin_manager install_bundle  →  <插件目录>
 数据源、工具与边界的细节折在「总览 · 数据源 · 工具与边界」里，默认收起。
 
 操作只有两个：**刷新**、**建卡 / 重建**（重建会二次确认，往版本链尾追加新版本）。
+有候选待裁定时多出一张「待裁定」卡：子代理写入可以批准进子代理分区或驳回；摄入提案可以确认入账或丢弃。
 页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
 带复制按钮——卡片到底怎么影响说话，看这一段最直接。
 
@@ -105,6 +108,9 @@ GET  <prefix>/plan/<planId>
 GET  <prefix>/served/<planId>
 GET  <prefix>/recall?id=mem_…
 GET  <prefix>/search?q=…&limit=6
+GET  <prefix>/pending
+GET  <prefix>/usage
+POST <prefix>/pending/adjudicate   { "queue": "write|ingest", "id": "…", "action": "approve|reject|confirm" }
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
 ```
 
@@ -166,4 +172,4 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 168 例
+- `node --test` — 173 例

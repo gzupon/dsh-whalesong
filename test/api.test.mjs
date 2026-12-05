@@ -51,6 +51,10 @@ function setup() {
     servedPlanById: (id) => (id === 'sha256:plan-1' ? { ok: true, served: { planId: id, recordIds: ['mem_1'] } } : { ok: false, reason: 'not_found' }),
     recallById: (id, request) => ({ ok: id === 'mem_1', id, request }),
     recall: ({ query, limit, request }) => ({ ok: true, query, limit, request }),
+    listPending: () => ({ ok: true, proposals: [{ proposalId: 'prop-1', state: 'new' }], writes: [{ id: 'pending-1', text: '候选' }] }),
+    usageSummary: () => ({ ok: true, entries: 3, usedTokens: 120 }),
+    confirmWriteProposal: (id, options) => ({ ok: id === 'pending-1', action: options.action, queue: 'write' }),
+    confirmProposal: (id, options) => ({ ok: id === 'prop-1', action: options.action, queue: 'ingest' }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -221,4 +225,41 @@ test('只读端点：/project、/plan/{id}、/served/{planId}、/recall、/searc
   const search = await run(handler, { url: '/whalesong/api/search?q=' + encodeURIComponent('香菜') + '&limit=3' })
   assert.equal(search.body.query, '香菜')
   assert.equal(search.body.limit, '3')
+})
+
+test('裁定与台账端点：GET /pending、/usage；POST /pending/adjudicate', async () => {
+  const { handler } = setup()
+  const pending = await run(handler, { url: '/whalesong/api/pending' })
+  assert.equal(pending.body.writes[0].id, 'pending-1')
+  assert.equal(pending.body.proposals[0].proposalId, 'prop-1')
+
+  const usage = await run(handler, { url: '/whalesong/api/usage' })
+  assert.equal(usage.body.entries, 3)
+
+  const approve = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/adjudicate',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ queue: 'write', id: 'pending-1', action: 'approve' }),
+  })
+  assert.equal(approve.res.status, 200)
+  assert.equal(approve.body.action, 'approve')
+  assert.equal(approve.body.queue, 'write')
+
+  const reject = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/adjudicate',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ queue: 'ingest', id: 'prop-1', action: 'reject' }),
+  })
+  assert.equal(reject.body.action, 'reject')
+  assert.equal(reject.body.queue, 'ingest')
+
+  const missing = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/adjudicate',
+    headers: { host: 'h', origin: 'http://h' },
+    body: '{}',
+  })
+  assert.equal(missing.res.status, 400)
 })

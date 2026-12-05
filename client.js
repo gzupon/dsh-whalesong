@@ -1,4 +1,4 @@
-﻿/**
+/**
  * DSH-WHALESONG · 浏览器半侧（手写 __ModuleLoader__ bundle，不需要构建）
  *
  * 一页：设置 → 鲸歌 · 记忆（settings.section, order 49）。
@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     var useState = React.useState
     var useEffect = React.useEffect
 
-    var API_REV = 3
+    var API_REV = 4
 
     // 与 Host 侧同一张表：第一格是干净前缀，之后每次重载往后挪一格。
     var API_CANDIDATES = ['/whalesong/api']
@@ -213,7 +213,7 @@ window.__ModuleLoader__.load({
     // =====================================================================
 
     function Page() {
-      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, notice: '', busy: false }
+      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, notice: '', busy: false }
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
@@ -255,6 +255,8 @@ window.__ModuleLoader__.load({
             return Promise.all([
               fetchJson(found.base + '/cards').catch(function () { return { cards: null } }),
               fetchJson(found.base + '/prompt').catch(function () { return null }),
+              fetchJson(found.base + '/pending').catch(function () { return { ok: true, proposals: [], writes: [] } }),
+              fetchJson(found.base + '/usage').catch(function () { return null }),
             ]).then(function (results) {
               patch({
                 loading: false,
@@ -262,6 +264,8 @@ window.__ModuleLoader__.load({
                 status: found.status,
                 cards: results[0] && results[0].cards ? results[0].cards : null,
                 prompt: results[1],
+                pending: results[2],
+                usage: results[3],
               })
             })
           })
@@ -293,6 +297,28 @@ window.__ModuleLoader__.load({
           })
       }
 
+      function adjudicate(queue, id, action) {
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        patch({ busy: true, notice: '' })
+        fetchJson(base + '/pending/adjudicate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ queue: queue, id: id, action: action }),
+        })
+          .then(function (result) {
+            patch({
+              busy: false,
+              notice: result && result.ok === false
+                ? '裁定没通过：' + str(result.reason, '未知原因')
+                : action === 'reject' ? '已驳回' : '已批准',
+            })
+            load()
+          })
+          .catch(function (error) {
+            patch({ busy: false, notice: '裁定失败：' + String(error && error.message ? error.message : error) })
+          })
+      }
+
       useEffect(function () {
         load()
       }, [])
@@ -310,7 +336,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.29.0 · 读 dsh-fish → 三卡 → 只读'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.35.0 · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
@@ -343,6 +369,11 @@ window.__ModuleLoader__.load({
       var memoryCard = obj(cards && cards.memory) || {}
       var memoryPayload = obj(memoryCard.payload) || {}
       var identity = obj(personaPayload.identity) || {}
+      var pending = obj(state.pending) || {}
+      var pendingWrites = arr(pending.writes)
+      var pendingProposals = arr(pending.proposals)
+      var pendingCount = pendingWrites.length + pendingProposals.length
+      var usage = obj(state.usage) || {}
 
       // 总览
       var overview = h(
@@ -359,6 +390,7 @@ window.__ModuleLoader__.load({
             h(KeyValue, { k: '已建卡' }, initialized ? '是' : '否'),
             h(KeyValue, { k: '版本链' }, verified ? '版本链结构通过' : '未通过'),
             h(KeyValue, { k: '矩阵' }, arr(status.substrate).length + ' 维'),
+            h(KeyValue, { k: 'tokens 台账' }, num(usage.entries, 0) + ' 次 · ' + num(usage.usedTokens, 0) + ' tok'),
             h(KeyValue, { k: '失败' }, state.notice || '—'),
           ),
           h(
@@ -675,6 +707,13 @@ window.__ModuleLoader__.load({
       } else if (promptInfo && promptInfo.initialized && !promptText) {
         attentionTone = 'warn'
         attentionText = '提示段现在是空的——' + promptEmptyText()
+      } else if (pendingCount > 0) {
+        attentionTone = 'warn'
+        attentionText = '有 ' + pendingCount + ' 条候选等你裁定——'
+          + (pendingWrites.length ? pendingWrites.length + ' 条子代理写入' : '')
+          + (pendingWrites.length && pendingProposals.length ? '、' : '')
+          + (pendingProposals.length ? pendingProposals.length + ' 条摄入提案' : '')
+          + '。'
       } else if (promptText) {
         attentionText = '运行正常：三卡就绪，下一轮提示段 ' + num(promptInfo.length, 0) + ' 字 / 预算 ' + num(promptInfo.budget, 6000) + '。'
       } else {
@@ -686,6 +725,72 @@ window.__ModuleLoader__.load({
         { className: 'fm-attention ' + attentionTone },
         h('span', { className: 'fm-attention-dot' }),
         h('span', { className: 'fm-attention-text' }, attentionText),
+      )
+
+      var pendingCard = pendingCount === 0 ? null : h(
+        Card,
+        { title: '待裁定', meta: '子代理写入 ' + pendingWrites.length + ' · 摄入提案 ' + pendingProposals.length, wide: true },
+        h(Note, null, '批准子代理写入只进 subagent 分区，永不进身份/核心；readFrom 命中注入台账会被 lineage_echo 拒；驳回会落 retracted。'),
+        h(
+          'div',
+          { className: 'fm-pending' },
+          pendingWrites.map(function (row, index) {
+            var origin = obj(row.origin) || {}
+            var lineage = obj(row.lineage) || {}
+            var meta = [str(origin.pluginId, 'subagent'), str(row.trustTier, 'model_generated')]
+            if (lineage.hit) meta.push('血缘命中')
+            return h(
+              'div',
+              { className: 'fm-pending-row', key: str(row.id, String(index)) },
+              h('div', { className: 'fm-pending-head' },
+                h('span', { className: 'fm-tag' }, meta.join(' · ')),
+                h('span', { className: 'fm-pending-id' }, str(row.id)),
+              ),
+              h('div', { className: 'fm-mem-text' }, clampText(row.text, 160)),
+              h('div', { className: 'fm-pending-actions' },
+                h('button', {
+                  className: 'fm-btn fm-btn-main',
+                  type: 'button',
+                  disabled: state.busy,
+                  onClick: function () { adjudicate('write', row.id, 'approve') },
+                }, '批准进子代理'),
+                h('button', {
+                  className: 'fm-btn fm-btn-warn',
+                  type: 'button',
+                  disabled: state.busy,
+                  onClick: function () { adjudicate('write', row.id, 'reject') },
+                }, '驳回'),
+              ),
+            )
+          }),
+          pendingProposals.map(function (row, index) {
+            var record = obj(row.record) || {}
+            var text = str(record.text, str(row.text, '（没有正文）'))
+            return h(
+              'div',
+              { className: 'fm-pending-row', key: str(row.proposalId, String(index)) },
+              h('div', { className: 'fm-pending-head' },
+                h('span', { className: 'fm-tag' }, str(row.state, 'proposal') + ' · ' + str(row.op, '—')),
+                h('span', { className: 'fm-pending-id' }, str(row.proposalId)),
+              ),
+              h('div', { className: 'fm-mem-text' }, clampText(text, 160)),
+              h('div', { className: 'fm-pending-actions' },
+                h('button', {
+                  className: 'fm-btn fm-btn-main',
+                  type: 'button',
+                  disabled: state.busy,
+                  onClick: function () { adjudicate('ingest', row.proposalId, 'confirm') },
+                }, '确认入账'),
+                h('button', {
+                  className: 'fm-btn fm-btn-warn',
+                  type: 'button',
+                  disabled: state.busy,
+                  onClick: function () { adjudicate('ingest', row.proposalId, 'reject') },
+                }, '丢弃'),
+              ),
+            )
+          }),
+        ),
       )
 
       var layers = obj(status.layers)
@@ -746,11 +851,12 @@ window.__ModuleLoader__.load({
       )
 
       var content = initialized
-        ? h('div', { className: 'fm-body' }, attention, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, advanced)
+        ? h('div', { className: 'fm-body' }, attention, pendingCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, advanced)
         : h(
             'div',
             { className: 'fm-body' },
             attention,
+            pendingCard,
             h(
               Card,
               { title: '还没建卡', meta: '一次建三张', wide: true },
@@ -789,6 +895,11 @@ window.__ModuleLoader__.load({
       '.fm-attention.warn{color:var(--dsw-alias-state-warn-primary,#b45309);border-color:var(--dsw-alias-state-warn-primary,#b45309)}',
       '.fm-attention.err{color:var(--dsw-alias-state-error-primary,#b91c1c);border-color:var(--dsw-alias-state-error-primary,#b91c1c)}',
       '.fm-attention-text{color:var(--dsw-alias-label-primary,#1f2328)}',
+'.fm-pending{display:flex;flex-direction:column;gap:8px}',
+'.fm-pending-row{border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}',
+'.fm-pending-head{display:flex;justify-content:space-between;gap:8px;align-items:center}',
+'.fm-pending-id{font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
+'.fm-pending-actions{display:flex;gap:6px;justify-content:flex-end}',
       '.fm-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:4px 2px}',
       '.fm-layer{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f6f7f8)}',
       '.fm-layer-name{font-size:11px;letter-spacing:.06em;color:var(--dsw-alias-label-secondary,#6b7280)}',

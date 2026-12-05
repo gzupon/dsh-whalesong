@@ -6,7 +6,7 @@ import path from 'node:path'
 import { FishMemory, tokenize } from '../lib/engine.js'
 import { fallbackEstimator } from '../lib/estimator.js'
 import { makeCard } from '../lib/seal.js'
-import { writeRecords } from '../lib/ledger.js'
+import { appendLedger, writeRecords } from '../lib/ledger.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 const NOW = Date.parse('2026-12-02T00:00:00.000Z')
@@ -610,6 +610,86 @@ test('计划台账：project 后 planById / servedPlanById 可查；重建后旧
     env.engine.build({ force: true })
     assert.equal(env.engine.planById(planId).reason, 'plan_stale')
     assert.equal(env.engine.planById('sha256:nope').reason, 'plan_stale')
+  } finally {
+    teardown(env)
+  }
+})
+
+test('usage：新计划落 tokens 台账，摘要只回计数', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    env.engine.project({ taskText: '林间' })
+    const usage = env.engine.status().usage
+    assert.equal(usage.entries >= 1, true)
+    assert.ok(usage.usedTokens >= 0)
+    assert.equal(usage.last.schema, 'whalesong/usage@1')
+    assert.equal(JSON.stringify(usage).includes('林间'), false)
+    env.engine.project({ taskText: '林间', request: { clientKind: 'subagent' } })
+    // 子代理没 opt-in：失败计划不入台账
+    assert.equal(env.engine.status().usage.entries, usage.entries)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('resolveConflict：赢家留 active、输家 superseded、双向 contradicts 摘掉', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const a = conversationRecord({
+      id: 'mem_a',
+      kind: 'memory',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+      relations: { supersedes: [], contradicts: ['mem_b'], derivedFrom: [] },
+    })
+    const b = conversationRecord({
+      id: 'mem_b',
+      kind: 'memory',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+      relations: { supersedes: [], contradicts: ['mem_a'], derivedFrom: [] },
+    })
+    writeRecords(env.stateDir, [a, b], 70)
+    appendLedger(env.stateDir, [
+      { schema: 'whalesong/ledger@1', op: 'upsert', at: new Date(NOW).toISOString(), revision: 70, record: a },
+      { schema: 'whalesong/ledger@1', op: 'upsert', at: new Date(NOW).toISOString(), revision: 70, record: b },
+    ])
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const resolved = fresh.resolveConflict({ winnerId: 'mem_a', loserIds: ['mem_b'], decision: 'supersede' })
+    assert.equal(resolved.ok, true)
+    const after = JSON.parse(fs.readFileSync(path.join(env.stateDir, 'ledger', 'records.json'), 'utf8'))
+    const winner = after.records.find((row) => row.id === 'mem_a')
+    const loser = after.records.find((row) => row.id === 'mem_b')
+    assert.equal(winner.status, 'active')
+    assert.deepEqual(winner.relations.contradicts, [])
+    assert.equal(loser.status, 'superseded')
+    assert.equal(fresh.status().audit.last.action, 'resolve-conflict')
+  } finally {
+    teardown(env)
+  }
+})
+
+test('reviewMemories：按证据复核期标 stale，不删记录', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const old = conversationRecord({
+      id: 'mem_old',
+      kind: 'memory',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+      evidence: [{ sourceId: 'diary:old', kind: 'model_inference', at: '2026-10-01T00:00:00.000Z' }],
+      validFrom: '2026-10-01T00:00:00.000Z',
+      verifiedAt: '2026-10-01T00:00:00.000Z',
+    })
+    writeRecords(env.stateDir, [old], 80)
+    appendLedger(env.stateDir, [{ schema: 'whalesong/ledger@1', op: 'upsert', at: new Date(NOW).toISOString(), revision: 80, record: old }])
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const review = fresh.reviewMemories({ now: NOW })
+    assert.equal(review.ok, true)
+    assert.equal(review.stale, 1)
+    const after = JSON.parse(fs.readFileSync(path.join(env.stateDir, 'ledger', 'records.json'), 'utf8'))
+    assert.equal(after.records.find((row) => row.id === 'mem_old').status, 'stale')
+    assert.equal(fresh.reviewMemories({ now: NOW }).stale, 0)
   } finally {
     teardown(env)
   }
