@@ -519,3 +519,36 @@ test('PromptPlan：同输入跨实例同 planId；estimator / clientKind 变化�
     teardown(env)
   }
 })
+
+test('build：长日记按句拆分并逐条过写入契约，不 slice（C5）', () => {
+  const env = setup()
+  try {
+    const longText = Array.from({ length: 120 }, (_, index) => `这是第${index + 1}句很长的话。`).join('')
+    fs.writeFileSync(path.join(env.fishRoot, 'diary', '2026-12-02.md'), longText, 'utf8')
+    const result = env.engine.build()
+    assert.equal(result.ok, true)
+    assert.equal(result.write.rejected, 0)
+    const rows = env.engine.readCards().memory.payload.longTerm.filter((row) => row.source === 'diary')
+    assert.ok(rows.length >= 2)
+    for (const row of rows) assert.equal(row.text.endsWith('。'), true)
+    assert.ok(rows.map((row) => row.text).join('').includes(longText))
+  } finally {
+    teardown(env)
+  }
+})
+
+test('revision：recall 命中与 pending 写入都 bump（D1）', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const before = env.engine.status().revision
+    env.engine.recall({ query: '岚岚' })
+    const afterRecall = env.engine.status().revision
+    assert.ok(afterRecall > before)
+    env.engine.writeCandidate({ text: '新的候选记忆三', apply: true })
+    assert.ok(env.engine.status().revision > afterRecall)
+    assert.ok(env.engine.status().write)
+  } finally {
+    teardown(env)
+  }
+})

@@ -126,6 +126,12 @@ test('normalizeRecord：v13 旧证据种类按白名单重推，不原样放过'
   assert.equal(normalized.confidence, 0.4)
 })
 
+test('eligibility：candidate 状态按 not_ready 淘汰，不冒充其它原因码', () => {
+  const result = eligibilityFilter([rec({ status: 'candidate' })], { now: NOW })
+  assert.equal(result.excluded[0].reason, 'not_ready')
+  assert.equal(result.kept.length, 0)
+})
+
 test('eligibility：timeline 显式绑定才跨会话可见；conversation 级另算', () => {
   const request = { profile: 'default', owner: 'main', conversation: null, timeline: null, audience: 'private' }
   const timelineRecord = rec({ scope: { profile: 'default', owner: 'main', conversation: null, timeline: 't1' } })

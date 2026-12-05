@@ -36,7 +36,16 @@ function setup() {
   const engine = {
     status: () => ({ ok: true, schema: 'test', initialized: true }),
     readCards: () => ({ memory: { version: 1 }, persona: null, character: null }),
-    promptInfo: () => ({ ok: true, initialized: true, verified: true, budget: 6000, length: 12, lines: 2, text: '第一行\n第二行' }),
+    promptInfo: (runtime = {}) => ({
+      ok: true,
+      initialized: true,
+      verified: true,
+      budget: 6000,
+      length: 12,
+      lines: 2,
+      text: '第一行\n第二行',
+      runtime,
+    }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -83,6 +92,20 @@ test('GET /whalesong/api/prompt：引擎没这能力时 501', async () => {
   const handler = createApiHandler({ engineFor: () => ({ status: () => ({ ok: true }), readCards: () => ({}) }) })
   const { res } = await run(handler, { url: '/whalesong/api/prompt' })
   assert.equal(res.status, 501)
+})
+
+test('GET /prompt：可带 taskText / contextWindow，并标出是否含任务相关层（D10）', async () => {
+  const { handler } = setup()
+  const withTask = await run(handler, {
+    url: '/whalesong/api/prompt?taskText=' + encodeURIComponent('林间') + '&contextWindow=4000&pressureTokens=100',
+  })
+  assert.equal(withTask.body.hasTaskText, true)
+  assert.equal(withTask.body.runtime.taskText, '林间')
+  assert.equal(withTask.body.runtime.contextWindow, 4000)
+  assert.equal(withTask.body.runtime.pressureTokens, 100)
+  const plain = await run(handler, { url: '/whalesong/api/prompt' })
+  assert.equal(plain.body.hasTaskText, false)
+  assert.deepEqual(plain.body.runtime, {})
 })
 
 test('未知路径 404；写路径用 GET 访问 405', async () => {

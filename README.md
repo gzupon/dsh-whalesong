@@ -142,4 +142,4 @@ POST <prefix>/build   { "force": false }
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 144 例
+- `node --test` — 150 例

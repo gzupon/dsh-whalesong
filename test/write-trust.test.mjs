@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { contentFingerprint, canTransition, transition, validateWrite } from '../lib/write.js'
+import { WRITE_STATES, canTransition, contentFingerprint, splitAtomic, transition, validateWrite } from '../lib/write.js'
 import { canEnterIdentity, trustFor, wrapExternal } from '../lib/trust.js'
 
 const base = {
@@ -48,14 +48,58 @@ test('validateWrite：群聊只收 group_visible，私聊不收 group_visible', 
   assert.equal(groupInPrivate.reason, 'group_shared_in_private')
 })
 
-test('状态机：合法迁移通过，终态不可再迁', () => {
-  assert.equal(canTransition('confirmed', 'retracted'), true)
-  assert.equal(canTransition('retracted', 'confirmed'), false)
-  const next = transition({ id: 'm1', status: 'confirmed' }, 'retracted', { reason: '用户撤回' })
+test('状态机：candidate→active 是通过确认映射，不是 confirmed 状态', () => {
+  assert.deepEqual([...WRITE_STATES], ['candidate', 'active', 'superseded', 'retracted', 'expired', 'stale', 'disputed', 'archived'])
+  assert.equal(canTransition('candidate', 'active'), true)
+  assert.equal(canTransition('candidate', 'retracted'), true)
+  assert.equal(canTransition('active', 'disputed'), true)
+  assert.equal(canTransition('archived', 'active'), false)
+  const next = transition({ id: 'm1', status: 'active' }, 'retracted', { reason: '用户撤回' })
   assert.equal(next.ok, true)
   assert.equal(next.record.status, 'retracted')
   assert.equal(Object.isFrozen(next.record), true)
-  assert.equal(transition({ status: 'retracted' }, 'confirmed').reason, 'invalid_transition')
+  assert.equal(transition({ status: 'retracted' }, 'active').reason, 'invalid_transition')
+  assert.equal(canTransition('confirmed', 'retracted'), false)
+})
+
+test('splitAtomic：超帽按句拆完整句子，单句超帽拒拆', () => {
+  const measure = { estimate: (text) => text.length }
+  assert.deepEqual(splitAtomic('短句。', 10, measure), ['短句。'])
+  const chunks = splitAtomic('第一句话。第二句话。第三句话。', 6, measure)
+  assert.deepEqual(chunks, ['第一句话。', '第二句话。', '第三句话。'])
+  assert.equal(splitAtomic('这一句话本身就已经超长了。', 3, measure), null)
+  assert.deepEqual(splitAtomic('   ', 10, measure), [])
+})
+
+test('validateWrite：重复内容带独立新证据 → merge；没有新证据 → duplicate；回声指纹拒收', () => {
+  const base = {
+    kind: 'memory',
+    text: '主人不吃香菜',
+    scope: { profile: 'default', owner: 'main', conversation: null, sharePolicy: 'owner_private' },
+    evidence: [{ sourceId: 'evt_1', kind: 'user_explicit' }],
+  }
+  const existing = [{ id: 'mem_1', ...base }]
+  const duplicate = validateWrite({ record: base, existing, request: { audience: 'private', profile: 'default', owner: 'main' } })
+  assert.equal(duplicate.reason, 'duplicate_content')
+  assert.equal(duplicate.ok, false)
+
+  const withNewEvidence = validateWrite({
+    record: { ...base, evidence: [{ sourceId: 'evt_2', kind: 'user_explicit' }] },
+    existing,
+    request: { audience: 'private', profile: 'default', owner: 'main' },
+  })
+  assert.equal(withNewEvidence.ok, true)
+  assert.equal(withNewEvidence.status, 'merge')
+  assert.equal(withNewEvidence.mergeInto, 'mem_1')
+  assert.equal(withNewEvidence.mergeEvidence[0].sourceId, 'evt_2')
+
+  const echoed = validateWrite({
+    record: { ...base, text: '另一种说法完全不重复的那句话' },
+    existing: [],
+    recentInjected: [{ normChars: 12, head4: '另一种说', tail4: '那句话', hash: null }],
+    request: { audience: 'private', profile: 'default', owner: 'main' },
+  })
+  assert.equal(echoed.reason, 'content_echo')
 })
 
 test('信任分级：identity 只收 verified/user_asserted，外部内容必须隔离包装', () => {

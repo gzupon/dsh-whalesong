@@ -18,8 +18,11 @@ export function apply(ctx, config = {}) {
   const stateDir = String(config.stateDir ?? '').trim() || defaultStateDir()
   const engines = new Map()
   let estimator = null
+  let estimatorAt = 0
   const estimatorFor = () => {
-    if (!estimator) {
+    const now = Date.now()
+    // D7：首次探测后允许重探（宿主 tokenMeter 可能在启动后才就绪）。
+    if (!estimator || now - estimatorAt > 60_000) {
       let tokenMeter = null
       try {
         tokenMeter = ctx.get?.('tokenMeter') ?? null
@@ -27,6 +30,8 @@ export function apply(ctx, config = {}) {
         tokenMeter = null
       }
       estimator = detectEstimator({ tokenMeter, safetyFactor: 1.1, messageBoundaries: 1 })
+      estimatorAt = now
+      for (const engine of engines.values()) engine.setEstimator?.(estimator)
     }
     return estimator
   }

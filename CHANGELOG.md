@@ -3,6 +3,22 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.31.0 — 2026-12-05
+
+写入 / 状态 / 原因码对齐（C5–C8、D1–D5、D7、D10、D11）：
+
+- C5：建卡逐条过 `validateWrite`；`cards.js` 不再 slice 正文，超帽按句边界原子拆成多条（单句超帽则记 `write_oversized` 拒收）；`state.json` 记 `write` 计数，`fish_status.write` 可见。
+- C7：重复内容带独立新证据 → `merge`（不再一律拒绝）；回声判定同时认正文与持久环里的归一化哈希/头尾指纹。
+- C8：状态词表统一 `candidate/active/superseded/retracted/expired/stale/disputed/archived`，删除 `confirmed`；candidate 确认映射成 active；candidate 记录进资格过滤记 `not_ready`。
+- C6：删除 `index:hint` 诊断行（0.30.0 已落，本次补回归）。
+- D1：recall 命中、pending 写入、confirm 入账、transcript 摄入都 bump revision 并落 `state.json`。
+- D3/D4/D5：recent 不预截断、recallById 接完整 R、空层 `usedTokens=0`（0.30.0 已落，本次补回归）。
+- D7：宿主 estimator 允许重探（60s 节流），重探后刷新已有引擎的 estimator 并使计划失效。
+- D10：`GET /prompt` 可带 `taskText/contextWindow/pressureTokens`，响应带 `hasTaskText`。
+- D11：宿主 estimator 包装改用 system 角色计量。
+- 落盘 schema：`records@3`、`ingest-cursor@2`。
+- 测试 144 → **150**。
+
 ## 0.30.0 — 2026-12-05
 
 v4.3 计划身份与 scope 可达性（D12/D13/D6 + §8/§10/§12）：
