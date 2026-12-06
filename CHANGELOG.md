@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.44.0 — 2026-12-06
+
+外部内容隔离与子代理预设：
+
+- §10 收口：`external_untrusted` 记录进 relevant/recent/index 也带来源 id 的隔离引用块（index 用单行紧凑前缀），identity 仍由信任门硬拒；正常记录不套块。
+- `whale_consult` 透传 `subagent.agentPreset` / `maxDepth` / `reasoningEffort`，可把子代理锁在「只读工具 + memory_write」的受限预设上；`whale_consult` 的 systemPrompt 仍归 provider（计划走首条消息，偏差不变）。
+- 新增 `GET /capture/status`：探 dsh-fish 的 `/whoami`（3s 超时），只回 plugin/version/home/writable/bridge 布尔，不回本机路径；未配置时 configured:false，坏地址回原因。
+- 测试 210 → **212**。
+
 ## 0.43.0 — 2026-12-06
 
 dsh-fish capture 与跨进程提交锁：

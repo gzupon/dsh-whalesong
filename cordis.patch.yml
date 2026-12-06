@@ -52,6 +52,10 @@
           enabled: false
           provider: ''
           model: ''
+          # 受限预设：只给读工具 + memory_write 的那套；留空用宿主默认
+          agentPreset: ''
+          maxDepth: 0
+          reasoningEffort: ''
           timeoutMs: 120000
         # 桥 /say：默认关；开启需 token（外部进程打 127.0.0.1 同一个 web 端口）
         bridge:

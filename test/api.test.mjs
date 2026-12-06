@@ -464,3 +464,34 @@ test('桥 /bridge/say：开启但没配 token 时拒收（503 bridge_token_requi
   assert.equal(result.res.status, 503)
   assert.equal(result.body.reason, 'bridge_token_required')
 })
+
+test('GET /capture/status：未配 / 探活 / 坏地址', async () => {
+  const { engine } = setup()
+  const none = createApiHandler({ engineFor: () => engine })
+  const empty = await run(none, { url: '/whalesong/api/capture/status' })
+  assert.equal(empty.body.configured, false)
+
+  const fetchImpl = async (url) => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: true, plugin: 'dsh-fish', version: '1.1.8', home: true, writable: true, bridge: 'http://127.0.0.1:17322' }),
+  })
+  const handler = createApiHandler({
+    engineFor: () => engine,
+    config: { bridge: { captureUrl: 'http://127.0.0.1:17322/say' } },
+    fetchImpl,
+  })
+  const probe = await run(handler, { url: '/whalesong/api/capture/status' })
+  assert.equal(probe.body.ok, true)
+  assert.equal(probe.body.probe.plugin, 'dsh-fish')
+  assert.equal(probe.body.probe.version, '1.1.8')
+  assert.equal(probe.body.probe.bridge, true)
+
+  const bad = createApiHandler({
+    engineFor: () => engine,
+    config: { bridge: { captureUrl: 'https://127.0.0.1:1/say' } },
+  })
+  const badBody = (await run(bad, { url: '/whalesong/api/capture/status' })).body
+  assert.equal(badBody.configured, true)
+  assert.equal(badBody.reason, 'bad_capture_url')
+})

@@ -808,3 +808,28 @@ test('C7：重复内容带独立新证据 → merge 提案；批准并入原记�
     teardown(env)
   }
 })
+
+test('外部来源：核心层注入也带隔离引用块（§10）', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const baseline = env.engine.promptInfo({ taskText: '林间' }).text
+    assert.equal(baseline.includes('[外部资料'), false)
+    const ext = conversationRecord({
+      id: 'mem_ext',
+      kind: 'memory',
+      text: '群友转述的外部资料',
+      scope: { profile: 'default', owner: 'main', conversation: null, timeline: null, sharePolicy: 'owner_private' },
+      evidence: [{ sourceId: 'tx_guest_1', kind: 'external_source', at: '2026-12-01T00:00:00.000Z' }],
+      trustTier: 'external_untrusted',
+    })
+    writeRecords(env.stateDir, [ext], 990)
+    const fresh = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    const info = fresh.promptInfo({ taskText: '外部资料' })
+    assert.ok(info.text.includes('[外部资料'))
+    assert.ok(info.text.includes('tx_guest_1'))
+    assert.ok(info.text.includes('群友转述的外部资料'))
+  } finally {
+    teardown(env)
+  }
+})

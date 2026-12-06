@@ -180,7 +180,12 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
     removeDir(noProviderState)
 
     const ctx = fakeCtx(services)
-    const dispose = apply(ctx, { stateDir, fishDir: fishRoot, egressOptIn: true, subagent: { enabled: true, provider: 'local', model: 'qwen-max' } })
+    const dispose = apply(ctx, {
+      stateDir,
+      fishDir: fishRoot,
+      egressOptIn: true,
+      subagent: { enabled: true, provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max' },
+    })
     const tool = (name) => ctx.toolsList().find((row) => row.name === name)
     assert.equal(tool('fish_build').execute({}).ok, true)
     const result = await tool('whale_consult').execute({ task: '整理林间的事' })
@@ -190,6 +195,9 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
     assert.equal(activations[0].provider, 'local')
     assert.equal(activations[0].delivery, 'parent')
     assert.equal(activations[0].agentOptions.model, 'qwen-max')
+    assert.equal(activations[0].agentOptions.reasoningEffort, 'max')
+    assert.equal(activations[0].agentPreset, 'whale-consult')
+    assert.equal(activations[0].maxDepth, 1)
     assert.ok(activations[0].prompt[0].text.includes('出境投影计划'))
     assert.equal(tool('fish_status').execute({}).agentTranscript.rounds, 1)
     dispose()

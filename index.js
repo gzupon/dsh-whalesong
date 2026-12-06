@@ -6,11 +6,11 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=39'
-import { detectEstimator } from './lib/estimator.js?rev=39'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=39'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=39'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=39'
+import { FishMemory } from './lib/engine.js?rev=40'
+import { detectEstimator } from './lib/estimator.js?rev=40'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=40'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=40'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=40'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -408,16 +408,24 @@ tool({
     const prompt = `【鲸歌 · 出境投影计划】\n${plan.text}\n\n【任务】\n${task}`
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), numberIn(subagentConfig.timeoutMs, 5000, 600000, 120000))
+    const maxDepth = Number(subagentConfig.maxDepth)
+    const agentOptions = {
+      ...(model ? { model } : {}),
+      ...(subagentConfig.reasoningEffort ? { reasoningEffort: String(subagentConfig.reasoningEffort) } : {}),
+    }
     try {
       const activation = await subagents.startActivation({
         provider,
         label: 'whale-consult',
         ...(subagentConfig.name ? { name: String(subagentConfig.name) } : {}),
+        ...(subagentConfig.agentPreset ? { agentPreset: String(subagentConfig.agentPreset) } : {}),
+        ...(Number.isInteger(maxDepth) && maxDepth > 0 ? { maxDepth } : {}),
+        ...(subagentConfig.cwd ? { cwd: String(subagentConfig.cwd) } : {}),
         parent,
         prompt: [{ type: 'text', text: prompt }],
         signal: controller.signal,
         delivery: 'parent',
-        ...(model ? { agentOptions: { model } } : {}),
+        ...(Object.keys(agentOptions).length > 0 ? { agentOptions } : {}),
       })
       const result = await activation.result
       const output = (Array.isArray(result?.output) ? result.output : [])
