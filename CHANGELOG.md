@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.46.0 — 2026-12-06
+
+放开边界：`whale_consult` 可选直连模型（默认关）。
+
+- 新增 `lib/direct-llm.js`：OpenAI-compatible `/chat/completions` 适配器。`system` = 冻结的出境计划，`user` = 任务；不带工具、不做重试；`content` 字符串/数组都能收，`usage` 归一化。
+- 配置：`subagent.driver`（`host` 默认 / `openai-http`）、`baseUrl`、`apiKeyEnv`（默认 `DASHSCOPE_API_KEY`）、`maxTokens`。key 只从环境变量读，不落配置、不进审计；`baseUrl` 只收 https（回环 http 例外），不允许 URL 内嵌凭据。
+- 仍受 `subagent.enabled` + `egressOptIn` 双闸；失败映射 `direct_disabled` / `api_key_missing` / `direct_base_url_requires_https` / `direct_http_status` / `direct_timeout` / `direct_response_invalid` 等，不静默降级到宿主路径。
+- 审计/L3：`transport` / `endpoint`（只 host）/ `status` / `usage` 进 `agent/transcript-*.jsonl` 与 `audit.jsonl`；直连 token 进 `usage.jsonl`，`/usage` 能汇总。
+- 文档口径同步：README、v4.3 §14/§21/§23.10、docs/02；上游 `promptSections` 提案降为宿主路径的可选优化。
+- 测试 215 → **221**（直连适配器 5 例 + 工具直连路径 1 例）。
+
 ## 0.45.0 — 2026-12-06
 
 purge 单独授权与子代理记录页：

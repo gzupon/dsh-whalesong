@@ -6,11 +6,12 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=41'
-import { detectEstimator } from './lib/estimator.js?rev=41'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=41'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=41'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=41'
+import { FishMemory } from './lib/engine.js?rev=42'
+import { detectEstimator } from './lib/estimator.js?rev=42'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=42'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=42'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=42'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=42'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -362,7 +363,7 @@ tool({
 
 tool({
   name: 'whale_consult',
-  description: 'M0 subagent orchestration (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task, starts one host subagent through ctx.subagents.startActivation, records the L3 raw transcript round, and returns the child output. The child gets the plan verbatim as its first message; memory_write stays dry-run for candidates adjudicated later.',
+  description: 'Subagent consultation (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task and runs one consultation round. driver=host starts one host subagent through ctx.subagents.startActivation and returns its output; driver=openai-http calls a configured OpenAI-compatible /chat/completions directly (plan as system message, task as user, no tools; key from env). Every round records the L3 raw transcript and token usage; memory_write stays dry-run for candidates adjudicated later.',
   parameters: {
     type: 'object',
     properties: {
@@ -376,6 +377,74 @@ tool({
     const subagentConfig = config.subagent && typeof config.subagent === 'object' ? config.subagent : {}
     if (subagentConfig.enabled !== true) return { ok: false, reason: 'subagent_disabled' }
     if (config.egressOptIn !== true) return { ok: false, reason: 'egress_disabled' }
+    const driver = String(subagentConfig.driver ?? 'host')
+    const task = String(args?.task ?? '').trim()
+    if (!task) return { ok: false, reason: 'empty_task' }
+    const model = String(args?.model ?? subagentConfig.model ?? '').trim()
+    // 宿主路径的 provider 是前置条件，先于建计划判；直连不需要 provider。
+    if (driver !== DIRECT_DRIVER) {
+      const earlyProvider = String(subagentConfig.provider ?? '').trim()
+      if (!earlyProvider) return { ok: false, reason: 'subagent_unavailable', detail: 'config.subagent.provider is required' }
+    }
+    const engine = engineFor()
+    const plan = engine.project({ request: { clientKind: 'subagent' }, taskText: task, model })
+    if (!plan.ok) {
+      return { ok: false, reason: plan.reasonCodes?.[0] ?? 'plan_stale', planId: plan.planId ?? null }
+    }
+    const recordIds = [...new Set((plan.plan?.layers ?? []).flatMap((layer) => layer.selectedIds ?? [])
+      .map((id) => String(id).replace(/^(identity|relevant|event|index|subagent):/, '')))]
+    const readFrom = { planId: plan.planId, revision: plan.plan?.storeRevision ?? null, recordIds }
+
+    // 2026-12-06 起可选直连 OpenAI-compatible 端点；默认关，仍受 egressOptIn 闸门。
+    if (driver === DIRECT_DRIVER) {
+      const endpoint = directLlmConfig(subagentConfig, { model })
+      if (endpoint.ok !== true) {
+        return { ok: false, reason: endpoint.reason, ...(endpoint.detail ? { detail: endpoint.detail } : {}) }
+      }
+      const call = await callDirectChat({
+        endpoint,
+        system: plan.text,
+        user: task,
+        model: endpoint.model,
+        fetchImpl: globalThis.fetch,
+      })
+      if (call.ok === true) {
+        engine.recordConsultRound({
+          planId: plan.planId,
+          model: call.model,
+          tokens: call.usage?.totalTokens ?? null,
+          readFrom,
+          transport: DIRECT_DRIVER,
+          endpoint: endpoint.host,
+          usage: call.usage,
+          status: 'ok',
+        })
+        return {
+          ok: true,
+          mode: DIRECT_DRIVER,
+          planId: plan.planId,
+          model: call.model,
+          transport: DIRECT_DRIVER,
+          output: call.output,
+          usage: call.usage,
+        }
+      }
+      engine.recordConsultRound({
+        planId: plan.planId,
+        model: endpoint.model,
+        readFrom,
+        transport: DIRECT_DRIVER,
+        endpoint: endpoint.host,
+        status: call.reason,
+      })
+      return {
+        ok: false,
+        reason: call.reason,
+        ...(call.status == null ? {} : { status: call.status }),
+        ...(call.detail ? { detail: call.detail } : {}),
+      }
+    }
+
     const provider = String(subagentConfig.provider ?? '').trim()
     if (!provider) return { ok: false, reason: 'subagent_unavailable', detail: 'config.subagent.provider is required' }
     let parent = null
@@ -395,16 +464,6 @@ tool({
     if (!subagents || typeof subagents.startActivation !== 'function') {
       return { ok: false, reason: 'subagent_unavailable', detail: 'ctx.subagents.startActivation is unavailable' }
     }
-    const task = String(args?.task ?? '').trim()
-    if (!task) return { ok: false, reason: 'empty_task' }
-    const model = String(args?.model ?? subagentConfig.model ?? '').trim()
-    const engine = engineFor()
-    const plan = engine.project({ request: { clientKind: 'subagent' }, taskText: task, model })
-    if (!plan.ok) {
-      return { ok: false, reason: plan.reasonCodes?.[0] ?? 'plan_stale', planId: plan.planId ?? null }
-    }
-    const recordIds = [...new Set((plan.plan?.layers ?? []).flatMap((layer) => layer.selectedIds ?? [])
-      .map((id) => String(id).replace(/^(identity|relevant|event|index|subagent):/, '')))]
     const prompt = `【鲸歌 · 出境投影计划】\n${plan.text}\n\n【任务】\n${task}`
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), numberIn(subagentConfig.timeoutMs, 5000, 600000, 120000))
@@ -436,7 +495,9 @@ tool({
         childId: activation?.childId ?? null,
         planId: plan.planId,
         model: model || null,
-        readFrom: { planId: plan.planId, revision: plan.plan?.storeRevision ?? null, recordIds },
+        readFrom,
+        transport: 'subagent',
+        status: result?.stopReason ?? null,
       })
       return {
         ok: true,

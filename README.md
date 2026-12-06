@@ -16,7 +16,7 @@
 性格卡  [性格特征] [情绪倾向] [交流习惯] [决策倾向]
 ```
 
-零依赖、不联网、不 spawn；对 `dsh-fish` 的状态目录**只读**。
+零依赖、不 spawn；对 `dsh-fish` 的状态目录**只读**。默认不联网；`subagent.driver=openai-http` 是显式打开的可选直连（默认关，见下）。
 
 > 0.4.0 起由 `dsh-fish-memory` 改名为 **鲸歌 · `dsh-whalesong`**；旧数据目录 `~/.dsh/fish-memory` 已迁移到 `~/.dsh/whalesong`，旧目录留作备份。
 
@@ -77,7 +77,7 @@ plugin_manager install_bundle  →  <插件目录>
 | `memory_resolve` | 写 | 冲突裁定：赢家留 active、输家 superseded/retracted |
 | `memory_review` | 写 | 生命周期复核：按证据复核期标 stale，不删记录 |
 | `memory_transcript_ingest` | 读 | 原文字段指针化摄入；默认关 |
-| `whale_consult` | 写 | 经宿主起一个子代理：下发出境投影计划、回收产出、落 L3 转写；默认关 |
+| `whale_consult` | 写 | 一轮咨询：宿主子代理（默认）或 OpenAI-compatible 直连；下发出境投影计划、回收产出、落 L3/usage；默认关 |
 
 ## 页面
 
@@ -173,9 +173,13 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `transcript.includeAssistant` | `true` | 摄入 assistant 原文；只回查，永不作证 |
 | `transcript.cacheText` | `false` | 开启才在 `<stateDir>/transcripts/<sessionId>.body.jsonl` 落正文副本；清理=删这些文件并关掉开关 |
 | `sessionTimelines` | `{}` | 按会话覆盖 timeline：`{ "<sessionId>": "t1" }` |
-| `subagent.enabled` | `false` | `whale_consult` 编排总开关 |
-| `subagent.provider` | `''` | 宿主子代理 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
-| `subagent.model` | `''` | 子代理模型 id（以供应商实际为准） |
+| `subagent.enabled` | `false` | `whale_consult` 总开关 |
+| `subagent.driver` | `host` | `host` = 经宿主子代理；`openai-http` = 直连 OpenAI-compatible `/chat/completions` |
+| `subagent.provider` | `''` | 宿主路径的 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
+| `subagent.baseUrl` | `''` | 直连 base URL（https；回环 http 也收）；自动补 `/chat/completions` |
+| `subagent.apiKeyEnv` | `DASHSCOPE_API_KEY` | 直连 key 的环境变量名；key 不写配置、不进审计 |
+| `subagent.maxTokens` | `2048` | 直连单次输出上限 |
+| `subagent.model` | `''` | 子代理或直连模型 id（以供应商实际为准） |
 | `subagent.agentPreset` | `''` | 受限预设（建议只含读工具 + memory_write）；留空用宿主默认 |
 | `subagent.maxDepth` | `0` | 最大委派深度；0 = 不传 |
 | `subagent.reasoningEffort` | `''` | 推理强度；留空不传 |
@@ -186,6 +190,29 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `bridge.captureTimeoutMs` | `30000` | 转投超时 |
 | `lock.ttlMs` | `30000` | 跨进程提交锁的陈旧判定 |
 
+## 直连模型（可选）
+
+默认 `driver: host`，经宿主子代理。也可以显式改成直连，适合千问这类有 OpenAI 兼容接口、但宿主还没注册 provider 的模型：
+
+```yaml
+egressOptIn: true
+subagent:
+  enabled: true
+  driver: openai-http
+  baseUrl: 'https://<你控制台给的兼容模式地址>/compatible-mode/v1'
+  model: 'qwen-max'
+  apiKeyEnv: 'DASHSCOPE_API_KEY'
+  maxTokens: 2048
+```
+
+然后把 key 放进环境变量再启动 DSH（不要把 key 写进 profile）：
+
+```powershell
+$env:DASHSCOPE_API_KEY = 'sk-...'
+```
+
+直连时：`system` 消息 = 冻结的出境计划，`user` 消息 = 任务；不带工具、不做重试；`host`/`model`/`tokens` 进审计与 L3 转写，key 不进任何落盘。`baseUrl` 只收 https（回环 http 例外），URL 里不许带凭据。模型、endpoint 或网络失败都返回明确 reason，不静默降级到宿主路径。
+
 ## MCP 映射
 
 `mcp/server.mjs` 是一个零依赖的 stdio MCP 服务，把 `whalesong.status / project / recall / search / propose / confirm / ingest` 接到本机 HTTP API（详见 [mcp/README.md](mcp/README.md)）。
@@ -193,7 +220,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 
 ## 边界
 
-- 不写 `dsh-fish` 的任何文件；不直接调模型；没有定时器、成长循环。子代理要调模型，只经宿主原生子代理编排。
+- 不写 `dsh-fish` 的任何文件；默认不联网、不直接调模型。`subagent.driver=openai-http` 是显式打开的可选直连：只发 egress 计划与任务、key 只从环境变量读、不带工具；没有定时器、成长循环。
 - 结构被改 → 版本链断 → 提示段直接空；payload 手改不再可检测（0.5.0 删了哈希封条）。
 - 抽不出来的字段就是空，不编。
 - 原文只读、指针化、按需回查；不进三卡、不进 identity、不产记忆候选、永不出境。
@@ -208,5 +235,5 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 215 例
+- `node --test` — 221 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

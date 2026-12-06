@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 
 import { apply } from '../index.js'
 import { ROUTE_PREFIXES } from '../lib/api.js'
+import { readAgentTranscripts } from '../lib/agent-transcript.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 function fakeCtx(services = {}) {
@@ -202,6 +205,71 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
     assert.equal(tool('fish_status').execute({}).agentTranscript.rounds, 1)
     dispose()
   } finally {
+    removeDir(fishRoot)
+    removeDir(stateDir)
+  }
+})
+
+test('whale_consult direct：system=计划、user=任务，key 只从环境读', async () => {
+  const fishRoot = makeSource()
+  const stateDir = tempDir('fish-state-direct-')
+  const ctx = fakeCtx({})
+  const calls = []
+  const originalFetch = globalThis.fetch
+  process.env.DST_TEST_QWEN_KEY = 'sk-test-key'
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init })
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        model: 'qwen-max',
+        choices: [{ message: { role: 'assistant', content: '直连回答' } }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }),
+    }
+  }
+  try {
+    const dispose = apply(ctx, {
+      stateDir,
+      fishDir: fishRoot,
+      egressOptIn: true,
+      subagent: {
+        enabled: true,
+        driver: 'openai-http',
+        baseUrl: 'https://example.com/v1',
+        model: 'qwen-max',
+        apiKeyEnv: 'DST_TEST_QWEN_KEY',
+        maxTokens: 256,
+      },
+    })
+    const tool = (name) => ctx.toolsList().find((row) => row.name === name)
+    assert.equal(tool('fish_build').execute({}).ok, true)
+    const result = await tool('whale_consult').execute({ task: '看计划' })
+    assert.equal(result.ok, true)
+    assert.equal(result.mode, 'openai-http')
+    assert.equal(result.output, '直连回答')
+    assert.equal(result.usage.totalTokens, 15)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].url, 'https://example.com/v1/chat/completions')
+    const body = JSON.parse(calls[0].init.body)
+    assert.equal(body.messages[0].role, 'system')
+    assert.equal(typeof body.messages[0].content, 'string')
+    assert.equal(body.messages[1].role, 'user')
+    assert.equal(body.messages[1].content, '看计划')
+    assert.equal(body.max_tokens, 256)
+    assert.equal(calls[0].init.headers.authorization, 'Bearer sk-test-key')
+
+    const transcript = readAgentTranscripts(stateDir)
+    assert.equal(transcript.entries.at(-1).transport, 'openai-http')
+    assert.equal(transcript.entries.at(-1).usage.totalTokens, 15)
+    const auditText = fs.readFileSync(path.join(stateDir, 'audit.jsonl'), 'utf8')
+    assert.equal(auditText.includes('sk-test-key'), false)
+    assert.ok(auditText.includes('openai-http'))
+    dispose()
+  } finally {
+    globalThis.fetch = originalFetch
+    delete process.env.DST_TEST_QWEN_KEY
     removeDir(fishRoot)
     removeDir(stateDir)
   }
