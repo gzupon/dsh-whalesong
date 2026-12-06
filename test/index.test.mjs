@@ -194,6 +194,7 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
     const result = await tool('whale_consult').execute({ task: '整理林间的事' })
     assert.equal(result.ok, true)
     assert.equal(result.output, '子代理回答')
+    assert.equal(typeof result.planChars, 'number')
     assert.equal(activations.length, 1)
     assert.equal(activations[0].provider, 'local')
     assert.equal(activations[0].delivery, 'parent')
@@ -249,6 +250,7 @@ test('whale_consult direct：system=计划、user=任务，key 只从环境读',
     assert.equal(result.ok, true)
     assert.equal(result.mode, 'openai-http')
     assert.equal(result.output, '直连回答')
+    assert.equal(typeof result.planChars, 'number')
     assert.equal(result.usage.totalTokens, 15)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].url, 'https://example.com/v1/chat/completions')
@@ -270,6 +272,67 @@ test('whale_consult direct：system=计划、user=任务，key 只从环境读',
   } finally {
     globalThis.fetch = originalFetch
     delete process.env.DST_TEST_QWEN_KEY
+    removeDir(fishRoot)
+    removeDir(stateDir)
+  }
+})
+
+test('whale_consult agent-loop：计划进 systemPrompt，工具面收窄，结果进 L3', async () => {
+  const fishRoot = makeSource()
+  const stateDir = tempDir('fish-state-agent-')
+  const section = { current: null }
+  const restriction = { current: null }
+  const message = { current: null }
+  const parent = { id: 'parent-1', session: { header: { delegationDepth: 0 } } }
+  const child = {
+    id: 'child-1',
+    followup(input) { message.current = input },
+    whenIdle: async () => {},
+    cancel: () => {},
+    session: {
+      snapshotEvents: () => [
+        { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'agent-loop 回答' }] }, usage: { inputTokens: 9, outputTokens: 4, totalTokens: 13 } } },
+        { type: 'turn/end', data: { reason: { kind: 'completed' } } },
+      ],
+    },
+  }
+  let disposed = 0
+  const agents = {
+    currentInitiator: () => parent,
+    create: async (options) => {
+      options.setup({
+        systemPrompt: { section: (def) => { section.current = def } },
+        tools: { restrict: (def) => { restriction.current = def } },
+      }, child)
+      return { agent: child, dispose: async () => { disposed += 1 } }
+    },
+  }
+  const ctx = fakeCtx({ agents })
+  try {
+    const dispose = apply(ctx, {
+      stateDir,
+      fishDir: fishRoot,
+      egressOptIn: true,
+      subagent: { enabled: true, driver: 'agent-loop', llmProvider: 'mock', model: 'qwen-max', timeoutMs: 30000 },
+    })
+    const tool = (name) => ctx.toolsList().find((row) => row.name === name)
+    assert.equal(tool('fish_build').execute({}).ok, true)
+    const result = await tool('whale_consult').execute({ task: '看计划' })
+    assert.equal(result.ok, true)
+    assert.equal(result.mode, 'agent-loop')
+    assert.equal(result.output, 'agent-loop 回答')
+    assert.equal(result.planChars, 0)
+    assert.equal(result.planRecords, 0)
+    assert.equal(result.usage.totalTokens, 13)
+    assert.equal(section.current.name, 'whale.consult.plan')
+    assert.ok(restriction.current.allow.includes('memory_write'))
+    assert.equal(message.current.content[0].text, '看计划')
+    assert.equal(disposed, 1)
+    const transcript = readAgentTranscripts(stateDir)
+    assert.equal(transcript.entries.at(-1).transport, 'agent-loop')
+    assert.equal(transcript.entries.at(-1).usage.totalTokens, 13)
+    dispose()
+  } finally {
     removeDir(fishRoot)
     removeDir(stateDir)
   }

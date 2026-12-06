@@ -6,12 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=42'
-import { detectEstimator } from './lib/estimator.js?rev=42'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=42'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=42'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=42'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=42'
+import { FishMemory } from './lib/engine.js?rev=44'
+import { detectEstimator } from './lib/estimator.js?rev=44'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=44'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=44'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=44'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=44'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=44'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -363,7 +364,7 @@ tool({
 
 tool({
   name: 'whale_consult',
-  description: 'Subagent consultation (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task and runs one consultation round. driver=host starts one host subagent through ctx.subagents.startActivation and returns its output; driver=openai-http calls a configured OpenAI-compatible /chat/completions directly (plan as system message, task as user, no tools; key from env). Every round records the L3 raw transcript and token usage; memory_write stays dry-run for candidates adjudicated later.',
+  description: 'Subagent consultation (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task and runs one consultation round. driver=host starts one host subagent through ctx.subagents.startActivation; driver=agent-loop creates a real child Agent via ctx.agents.create and puts the plan in its systemPrompt (tool face restricted to fish_status/fish_recall/memory_recall/memory_write); driver=openai-http calls a configured OpenAI-compatible /chat/completions directly (plan as system message, no tools). Every round records the L3 raw transcript and token usage; memory_write stays dry-run for candidates adjudicated later.',
   parameters: {
     type: 'object',
     properties: {
@@ -381,8 +382,8 @@ tool({
     const task = String(args?.task ?? '').trim()
     if (!task) return { ok: false, reason: 'empty_task' }
     const model = String(args?.model ?? subagentConfig.model ?? '').trim()
-    // 宿主路径的 provider 是前置条件，先于建计划判；直连不需要 provider。
-    if (driver !== DIRECT_DRIVER) {
+    // 宿主路径的 provider 是前置条件，先于建计划判；直连与 direct-driver 不需要 provider。
+    if (driver !== DIRECT_DRIVER && driver !== AGENT_DRIVER) {
       const earlyProvider = String(subagentConfig.provider ?? '').trim()
       if (!earlyProvider) return { ok: false, reason: 'subagent_unavailable', detail: 'config.subagent.provider is required' }
     }
@@ -394,6 +395,63 @@ tool({
     const recordIds = [...new Set((plan.plan?.layers ?? []).flatMap((layer) => layer.selectedIds ?? [])
       .map((id) => String(id).replace(/^(identity|relevant|event|index|subagent):/, '')))]
     const readFrom = { planId: plan.planId, revision: plan.plan?.storeRevision ?? null, recordIds }
+    const planChars = String(plan.text ?? '').length
+    const planRecords = recordIds.length
+
+    // direct-driver：真子 Agent，计划进 systemPrompt，工具面收窄；自己负责 dispose。
+    if (driver === AGENT_DRIVER) {
+      let parent = null
+      try {
+        parent = ctx.get?.('agents')?.currentInitiator?.() ?? null
+      } catch {
+        parent = null
+      }
+      if (!parent) return { ok: false, reason: 'not_ready' }
+      const llmProvider = String(subagentConfig.llmProvider ?? '').trim()
+      const result = await runAgentLoopConsult({
+        ctx,
+        planText: plan.text,
+        task,
+        parent,
+        provider: llmProvider,
+        model,
+        reasoningEffort: String(subagentConfig.reasoningEffort ?? ''),
+        cwd: String(subagentConfig.cwd ?? ''),
+        timeoutMs: numberIn(subagentConfig.timeoutMs, 5000, 600000, 120000),
+      })
+      if (result.ok === true) {
+        engine.recordConsultRound({
+          childId: result.childId,
+          planId: plan.planId,
+          model,
+          tokens: result.usage?.totalTokens ?? null,
+          readFrom,
+          transport: AGENT_DRIVER,
+          usage: result.usage,
+          status: result.stopReason ?? 'ok',
+        })
+        return {
+          ok: true,
+          mode: AGENT_DRIVER,
+          childId: result.childId,
+          planId: plan.planId,
+          planChars,
+          planRecords,
+          model,
+          stopReason: result.stopReason,
+          output: result.output,
+          usage: result.usage,
+        }
+      }
+      engine.recordConsultRound({
+        planId: plan.planId,
+        model,
+        readFrom,
+        transport: AGENT_DRIVER,
+        status: result.reason,
+      })
+      return { ok: false, reason: result.reason, ...(result.detail ? { detail: result.detail } : {}) }
+    }
 
     // 2026-12-06 起可选直连 OpenAI-compatible 端点；默认关，仍受 egressOptIn 闸门。
     if (driver === DIRECT_DRIVER) {
@@ -423,6 +481,8 @@ tool({
           ok: true,
           mode: DIRECT_DRIVER,
           planId: plan.planId,
+          planChars,
+          planRecords,
           model: call.model,
           transport: DIRECT_DRIVER,
           output: call.output,
@@ -503,6 +563,8 @@ tool({
         ok: true,
         childId: activation?.childId ?? null,
         planId: plan.planId,
+        planChars,
+        planRecords,
         stopReason: result?.stopReason ?? null,
         output,
         structured: result?.structured ?? null,

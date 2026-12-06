@@ -3,6 +3,18 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.47.0 — 2026-12-06
+
+新增 `driver=agent-loop` direct-driver：
+
+- `whale_consult` 可用 `ctx.agents.create({ setup })` 起真子 Agent：出境计划注册为 child 的 `systemPrompt` section（`whale.consult.plan`，order 100），任务走 `followup`，`whenIdle` 等结束后从 session 的 `assistant/message` / `turn/end` 取输出、usage、stopReason，最后 `dispose`。
+- 工具面在 setup 里 `restrict({ allow })` 到 `fish_status` / `fish_recall` / `memory_recall` / `memory_write`；不再把计划塞成首条 user 消息。
+- 新配置 `subagent.llmProvider`（宿主已注册的 LLM 路由）；`driver` 值扩为 `host` / `agent-loop` / `openai-http`。
+- 审计/L3：`transport=agent-loop`、`status`、`tokens`/`usage` 照记；dispose 在 finally，超时/取消返回明确 reason。返回值带 `planChars` / `planRecords`，计划为空时能直接看出来。
+- 真机验证（2026-12-06）：`driver=agent-loop`、`llmProvider=deepseek-account`、`model=deepseek-flash` 跑通一轮；child 创建/结束/dispose 正常，usage 2216，transcript transport=agent-loop；该轮 egress 计划为空（recordIds=[]），所以 system 段文本为空。
+- 边界：绕过 subagent 容量、目录、result 投递与统一取消；一次性咨询，不保留 child 供后续消息。`openai-http` 仍用于千问这类没注册宿主 provider 的模型。
+- 测试 221 → **224**。
+
 ## 0.46.0 — 2026-12-06
 
 放开边界：`whale_consult` 可选直连模型（默认关）。

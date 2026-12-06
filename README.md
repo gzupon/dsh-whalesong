@@ -16,7 +16,7 @@
 性格卡  [性格特征] [情绪倾向] [交流习惯] [决策倾向]
 ```
 
-零依赖、不 spawn；对 `dsh-fish` 的状态目录**只读**。默认不联网；`subagent.driver=openai-http` 是显式打开的可选直连（默认关，见下）。
+零依赖、不 spawn；对 `dsh-fish` 的状态目录**只读**。默认不联网；`subagent.driver=openai-http` 是显式打开的可选直连，`driver=agent-loop` 是显式打开的自建 Agent（默认关，见下）。
 
 > 0.4.0 起由 `dsh-fish-memory` 改名为 **鲸歌 · `dsh-whalesong`**；旧数据目录 `~/.dsh/fish-memory` 已迁移到 `~/.dsh/whalesong`，旧目录留作备份。
 
@@ -174,8 +174,9 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `transcript.cacheText` | `false` | 开启才在 `<stateDir>/transcripts/<sessionId>.body.jsonl` 落正文副本；清理=删这些文件并关掉开关 |
 | `sessionTimelines` | `{}` | 按会话覆盖 timeline：`{ "<sessionId>": "t1" }` |
 | `subagent.enabled` | `false` | `whale_consult` 总开关 |
-| `subagent.driver` | `host` | `host` = 经宿主子代理；`openai-http` = 直连 OpenAI-compatible `/chat/completions` |
+| `subagent.driver` | `host` | `host` = 经宿主子代理；`agent-loop` = 自建真 Agent（计划进 systemPrompt）；`openai-http` = 直连 `/chat/completions` |
 | `subagent.provider` | `''` | 宿主路径的 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
+| `subagent.llmProvider` | `''` | `agent-loop` 的 LLM provider id（宿主已注册，如 `deepseek-account`） |
 | `subagent.baseUrl` | `''` | 直连 base URL（https；回环 http 也收）；自动补 `/chat/completions` |
 | `subagent.apiKeyEnv` | `DASHSCOPE_API_KEY` | 直连 key 的环境变量名；key 不写配置、不进审计 |
 | `subagent.maxTokens` | `2048` | 直连单次输出上限 |
@@ -190,9 +191,22 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `bridge.captureTimeoutMs` | `30000` | 转投超时 |
 | `lock.ttlMs` | `30000` | 跨进程提交锁的陈旧判定 |
 
-## 直连模型（可选）
+## 咨询驱动（可选）
 
-默认 `driver: host`，经宿主子代理。也可以显式改成直连，适合千问这类有 OpenAI 兼容接口、但宿主还没注册 provider 的模型：
+默认 `driver: host`，经宿主子代理。
+
+`driver: agent-loop` 用 `ctx.agents.create({ setup })` 起一个真子 Agent：计划注册成 child 的 **systemPrompt section**，工具面收到 `fish_status / fish_recall / memory_recall / memory_write`，`followup` 任务、`whenIdle` 等结果、结束后 `dispose`。保留 DSH 的工具/会话，但绕过 subagent 容量与目录，是一次性咨询，不保留 child 供后续消息。宿主必须有 LLM provider（返回值带 `planChars` / `planRecords`；后者为 0 说明这次出境计划是空的）：
+
+```yaml
+egressOptIn: true
+subagent:
+  enabled: true
+  driver: agent-loop
+  llmProvider: 'deepseek-account'
+  model: 'deepseek-flash'
+```
+
+`driver: openai-http` 直接调 OpenAI-compatible 端点，适合千问这类宿主还没注册 provider 的模型：
 
 ```yaml
 egressOptIn: true
@@ -220,7 +234,7 @@ $env:DASHSCOPE_API_KEY = 'sk-...'
 
 ## 边界
 
-- 不写 `dsh-fish` 的任何文件；默认不联网、不直接调模型。`subagent.driver=openai-http` 是显式打开的可选直连：只发 egress 计划与任务、key 只从环境变量读、不带工具；没有定时器、成长循环。
+- 不写 `dsh-fish` 的任何文件；默认不联网、不直接调模型。`driver=openai-http` 是显式可选直连（只发 egress 计划与任务，key 只从环境变量读，不带工具）；`driver=agent-loop` 自建真 Agent，计划进 systemPrompt、工具面收窄，绕过 subagent 容量/目录但保留 DSH 工具/会话；没有定时器、成长循环。
 - 结构被改 → 版本链断 → 提示段直接空；payload 手改不再可检测（0.5.0 删了哈希封条）。
 - 抽不出来的字段就是空，不编。
 - 原文只读、指针化、按需回查；不进三卡、不进 identity、不产记忆候选、永不出境。
@@ -235,5 +249,5 @@ $env:DASHSCOPE_API_KEY = 'sk-...'
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 221 例
+- `node --test` — 224 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时
