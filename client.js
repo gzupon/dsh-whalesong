@@ -213,7 +213,7 @@ window.__ModuleLoader__.load({
     // =====================================================================
 
     function Page() {
-      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, notice: '', busy: false }
+      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false }
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
@@ -260,6 +260,7 @@ window.__ModuleLoader__.load({
               fetchJson(found.base + '/prompt').catch(function () { return null }),
               fetchJson(found.base + '/pending').catch(function () { return { ok: true, proposals: [], writes: [] } }),
               fetchJson(found.base + '/usage').catch(function () { return null }),
+              fetchJson(found.base + '/subagent/records').catch(function () { return { ok: true, records: [] } }),
             ]).then(function (results) {
               patch({
                 loading: false,
@@ -269,6 +270,7 @@ window.__ModuleLoader__.load({
                 prompt: results[1],
                 pending: results[2],
                 usage: results[3],
+                subagentRecords: results[4],
               })
             })
           })
@@ -318,6 +320,29 @@ window.__ModuleLoader__.load({
           })
           .catch(function (error) {
             patch({ busy: false, notice: '裁定失败：' + String(error && error.message ? error.message : error) })
+          })
+      }
+
+      function promote(id) {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+          if (!window.confirm('晋升核心后它会进核心提示层，确定？')) return
+        }
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        patch({ busy: true, notice: '' })
+        fetchJson(base + '/promote', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id: id, confirmation: true }),
+        })
+          .then(function (result) {
+            patch({
+              busy: false,
+              notice: result && result.ok === false ? '晋升没通过：' + str(result.reason, '未知原因') : '已晋升核心',
+            })
+            load()
+          })
+          .catch(function (error) {
+            patch({ busy: false, notice: '晋升失败：' + String(error && error.message ? error.message : error) })
           })
       }
 
@@ -403,6 +428,7 @@ window.__ModuleLoader__.load({
       var pendingProposals = arr(pending.proposals)
       var pendingCount = pendingWrites.length + pendingProposals.length
       var usage = obj(state.usage) || {}
+      var subagentRows = arr((obj(state.subagentRecords) || {}).records)
       var transcriptState = obj(status.transcript) || {}
       var transcriptEnabled = transcriptState.enabled === true
 
@@ -870,6 +896,36 @@ window.__ModuleLoader__.load({
         ),
       )
 
+      var subagentCard = subagentRows.length === 0 ? null : h(
+        Card,
+        { title: '子代理记录', meta: subagentRows.length + ' 条 · 批准后的 active', wide: true },
+        h(Note, null, '这些记录只在子代理档可见。晋升核心需要证据回指核验通过；identity 永远不能晋升。'),
+        h(
+          'div',
+          { className: 'fm-pending' },
+          subagentRows.map(function (row, index) {
+            var verified = num(row.verifiedEvidence, 0)
+            return h(
+              'div',
+              { className: 'fm-pending-row', key: str(row.id, String(index)) },
+              h('div', { className: 'fm-pending-head' },
+                h('span', { className: 'fm-tag' }, [str(row.trustTier, 'unknown'), '核验证据 ' + verified, when(row.verifiedAt)].join(' · ')),
+                h('span', { className: 'fm-pending-id' }, str(row.id)),
+              ),
+              h('div', { className: 'fm-mem-text' }, clampText(row.text, 160)),
+              h('div', { className: 'fm-pending-actions' },
+                h('button', {
+                  className: 'fm-btn fm-btn-main',
+                  type: 'button',
+                  disabled: state.busy,
+                  onClick: function () { promote(row.id) },
+                }, '晋升核心'),
+              ),
+            )
+          }),
+        ),
+      )
+
       var layers = obj(status.layers)
       var layerLine = function (label, value) {
         return h('div', { className: 'fm-layer' }, h('span', { className: 'fm-layer-name' }, label), h('span', { className: 'fm-layer-value' }, value))
@@ -928,7 +984,7 @@ window.__ModuleLoader__.load({
       )
 
       var content = initialized
-        ? h('div', { className: 'fm-body' }, attention, pendingCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, transcriptCard, advanced)
+        ? h('div', { className: 'fm-body' }, attention, pendingCard, subagentCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, transcriptCard, advanced)
         : h(
             'div',
             { className: 'fm-body' },

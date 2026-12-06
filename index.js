@@ -6,11 +6,11 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=40'
-import { detectEstimator } from './lib/estimator.js?rev=40'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=40'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=40'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=40'
+import { FishMemory } from './lib/engine.js?rev=41'
+import { detectEstimator } from './lib/estimator.js?rev=41'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=41'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=41'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=41'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']

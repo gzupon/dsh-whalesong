@@ -298,3 +298,26 @@ test('core 晋升：需显式确认 + 证据核验；模型不能自行晋升', 
     teardown(env)
   }
 })
+
+test('listSubagentRecords：只列 active 的 subagent 记录与其核验证据数', () => {
+  const env = setup()
+  try {
+    const wrote = env.engine.writeCandidate({
+      text: '子代理记录列表里的一条',
+      modelId: 'qwen-max',
+      evidenceHints: [{ sourceId: 'fish:ev_heard_1' }],
+      request: { clientKind: 'subagent' },
+      apply: true,
+    })
+    assert.equal(wrote.ok, true)
+    const approved = env.engine.confirmWriteProposal(wrote.pending.id, { action: 'approve' })
+    assert.equal(approved.ok, true)
+    const listed = env.engine.listSubagentRecords()
+    assert.equal(listed.ok, true)
+    assert.equal(listed.records.length, 1)
+    assert.equal(listed.records[0].text, '子代理记录列表里的一条')
+    assert.ok(listed.records[0].verifiedEvidence >= 1)
+  } finally {
+    teardown(env)
+  }
+})

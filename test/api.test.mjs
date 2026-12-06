@@ -55,6 +55,7 @@ function setup() {
     recall: ({ query, limit, request }) => ({ ok: true, query, limit, request }),
     listPending: () => ({ ok: true, proposals: [{ proposalId: 'prop-1', state: 'new' }], writes: [{ id: 'pending-1', text: '候选' }] }),
     usageSummary: () => ({ ok: true, entries: 3, usedTokens: 120 }),
+    listSubagentRecords: () => ({ ok: true, records: [{ id: 'mem_sub', text: '子代理记录', verifiedEvidence: 1 }] }),
     confirmWriteProposal: (id, options) => ({ ok: id === 'pending-1', action: options.action, queue: 'write' }),
     confirmProposal: (id, options) => ({ ok: id === 'prop-1', action: options.action, queue: 'ingest' }),
     writeCandidate: (input) => ({ ok: true, status: 'accepted', pending: { id: 'pending-2', partition: 'core' }, input }),
@@ -300,7 +301,8 @@ test('写端点：/propose /revise /retract /resolve /purge /ingest 透传参数
   assert.equal(resolve.body.decision, 'retract')
 
   const purge = await run(handler, { method: 'POST', url: '/whalesong/api/purge', headers, body: JSON.stringify({ id: 'mem_2' }) })
-  assert.equal(purge.body.id, 'mem_2')
+  assert.equal(purge.res.status, 403)
+  assert.equal(purge.body.error, 'purge_forbidden')
 
   const ingest = await run(handler, { method: 'POST', url: '/whalesong/api/ingest', headers, body: JSON.stringify({ source: 'session-transcript' }) })
   assert.equal(ingest.body.source, 'session-transcript')
@@ -494,4 +496,29 @@ test('GET /capture/status：未配 / 探活 / 坏地址', async () => {
   const badBody = (await run(bad, { url: '/whalesong/api/capture/status' })).body
   assert.equal(badBody.configured, true)
   assert.equal(badBody.reason, 'bad_capture_url')
+})
+
+test('purge：默认 403；开了 allowPurge 也要 confirmation', async () => {
+  const { engine } = setup()
+  const handler = createApiHandler({ engineFor: () => engine, config: { allowPurge: true } })
+  const headers = { host: 'h', origin: 'http://h' }
+  const noConfirm = await run(handler, { method: 'POST', url: '/whalesong/api/purge', headers, body: JSON.stringify({ id: 'mem_2' }) })
+  assert.equal(noConfirm.res.status, 400)
+  assert.equal(noConfirm.body.error, 'confirm_required')
+  const confirmed = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/purge',
+    headers,
+    body: JSON.stringify({ id: 'mem_2', confirmation: true }),
+  })
+  assert.equal(confirmed.res.status, 200)
+  assert.equal(confirmed.body.id, 'mem_2')
+})
+
+test('GET /subagent/records：已批准的子代理记录列表', async () => {
+  const { handler } = setup()
+  const result = await run(handler, { url: '/whalesong/api/subagent/records' })
+  assert.equal(result.body.ok, true)
+  assert.equal(result.body.records[0].id, 'mem_sub')
+  assert.equal(result.body.records[0].verifiedEvidence, 1)
 })

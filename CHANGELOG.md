@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.45.0 — 2026-12-06
+
+purge 单独授权与子代理记录页：
+
+- `POST /purge` 默认 403 `purge_forbidden`；`config.allowPurge=true` 才开放，且 body 必须 `confirmation:true`（否则 400 `confirm_required`）。普通写入不会走到 purge。
+- 新增 `GET /subagent/records` + `engine.listSubagentRecords()`：只列 active 的 subagent 分区记录（含核验证据数/verifiedAt/readFrom）；页面「子代理记录」卡可手动「晋升核心」（服务端仍要求确认 + 核验证据）。
+- 测试 212 → **215**。
+
 ## 0.44.0 — 2026-12-06
 
 外部内容隔离与子代理预设：
