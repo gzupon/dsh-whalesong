@@ -3,6 +3,17 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.43.0 — 2026-12-06
+
+dsh-fish capture 与跨进程提交锁：
+
+- 接上 dsh-fish 的回环 `/say`：`config.bridge.captureUrl`（只认 127.0.0.1/localhost/[::1]、路径 /say、可配超时）；`POST /bridge/say` 在落本地队列后顺手把 guest 原文转投给 dsh-fish（`guest:true` + speaker/speakerId，非浏览器客户端），转投结果进审计，失败不回滚本地队列。
+- 回读：dsh-fish 的 `voice` 事件（群友/外客原话）映射为 `partition=subagent`、`evidence=external_source`、`trustTier=external_untrusted`、`origin.pluginId=dsh-fish:voice`；核心计划硬拒，子代理档用外部资料隔离包装。
+- 新增 `lib/lock.js`：`stateDir/commit.lock` 跨进程提交锁（O_EXCL、ttl 回收陈旧锁、只删自己那把）；写端点用锁只包同步读-改-写，拿不到锁直接 409 `service_locked`，不阻塞排队。
+- `status.bridge.capture` 显示是否配置/回环地址。
+- 桥开启但没配 `bridge.token` → 503 `bridge_token_required`（写入口不留空口令缝）。
+- 测试 201 → **210**。
+
 ## 0.42.0 — 2026-12-05
 
 C7 收尾：合并提案落账：

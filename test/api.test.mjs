@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 
 import { API_REV, createApiHandler } from '../lib/api.js'
+import { acquireFileLock } from '../lib/lock.js'
+import { removeDir, tempDir } from './helpers.mjs'
 
 function makeRes() {
   return {
@@ -63,6 +65,7 @@ function setup() {
     ingestSource: (input) => ({ ok: true, ...input }),
     promoteToCore: (input) => ({ ok: true, ...input }),
     bridgeSay: (input) => ({ ok: true, pending: { id: 'pending-3' }, input }),
+    noteBridgeCapture: (input) => ({ ok: true, ...input }),
     build: ({ force }) => {
       calls.push(Boolean(force))
       return { ok: true, built: true, force: Boolean(force), versions: { memory: 2 } }
@@ -377,4 +380,87 @@ test('core 晋升端点：/promote 要求显式 confirmation', async () => {
     body: JSON.stringify({ id: 'mem_1' }),
   })
   assert.equal(missing.body.confirmation, false)
+})
+
+test('bridge capture：配了 captureUrl 就转投 dsh-fish /say；非回环地址不投', async () => {
+  const { engine } = setup()
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init })
+    return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, said: [] }) }
+  }
+  const handler = createApiHandler({
+    engineFor: () => engine,
+    config: { bridge: { enabled: true, token: 'bt', captureUrl: 'http://127.0.0.1:17322/say' } },
+    fetchImpl,
+  })
+  const result = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/bridge/say',
+    headers: { authorization: 'Bearer bt' },
+    body: JSON.stringify({ guest: '小灰', speakerId: 'g1', text: '在吗' }),
+  })
+  assert.equal(result.res.status, 200)
+  assert.equal(result.body.capture.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'http://127.0.0.1:17322/say')
+  const payload = JSON.parse(calls[0].init.body)
+  assert.equal(payload.guest, true)
+  assert.equal(payload.speaker, '小灰')
+
+  const bad = createApiHandler({
+    engineFor: () => engine,
+    config: { bridge: { enabled: true, token: 'bt', captureUrl: 'http://example.com/say' } },
+    fetchImpl,
+  })
+  const badResult = await run(bad, {
+    method: 'POST',
+    url: '/whalesong/api/bridge/say',
+    headers: { authorization: 'Bearer bt' },
+    body: JSON.stringify({ guest: '小灰', text: '在吗' }),
+  })
+  assert.equal(badResult.body.capture.reason, 'capture_not_loopback')
+  assert.equal(calls.length, 1)
+})
+
+test('提交锁：锁被占时写端点 409 service_locked；释放后恢复', async () => {
+  const dir = tempDir('api-lock-')
+  try {
+    const engine = { stateDir: dir, reviseRecord: (input) => ({ ok: true, ...input }) }
+    const handler = createApiHandler({ engineFor: () => engine })
+    const held = acquireFileLock(dir)
+    assert.equal(held.ok, true)
+    const blocked = await run(handler, {
+      method: 'POST',
+      url: '/whalesong/api/revise',
+      headers: { host: 'h', origin: 'http://h' },
+      body: JSON.stringify({ id: 'mem_1', text: '改一句' }),
+    })
+    assert.equal(blocked.res.status, 409)
+    assert.equal(blocked.body.reason, 'service_locked')
+    held.release()
+    const ok = await run(handler, {
+      method: 'POST',
+      url: '/whalesong/api/revise',
+      headers: { host: 'h', origin: 'http://h' },
+      body: JSON.stringify({ id: 'mem_1', text: '改一句' }),
+    })
+    assert.equal(ok.res.status, 200)
+    assert.equal(ok.body.id, 'mem_1')
+  } finally {
+    removeDir(dir)
+  }
+})
+
+test('桥 /bridge/say：开启但没配 token 时拒收（503 bridge_token_required）', async () => {
+  const { engine } = setup()
+  const handler = createApiHandler({ engineFor: () => engine, config: { bridge: { enabled: true } } })
+  const result = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/bridge/say',
+    headers: {},
+    body: JSON.stringify({ guest: '小灰', text: '在吗' }),
+  })
+  assert.equal(result.res.status, 503)
+  assert.equal(result.body.reason, 'bridge_token_required')
 })

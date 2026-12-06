@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { guestRecord, readBridgeQueue, validateGuest } from '../lib/bridge.js'
+import { captureEndpoint, forwardGuest, guestRecord, readBridgeQueue, validateGuest } from '../lib/bridge.js'
+import { makeRecordFields } from '../lib/records.js'
 import { recordServedPlan } from '../lib/served-plan.js'
 import { FishMemory, readPendingWrites } from '../lib/engine.js'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
@@ -111,5 +112,80 @@ test('bridge 队列：坏行跳过，读取只取最后 limit 条', () => {
     assert.equal(readBridgeQueue(dir, { limit: 1 })[0].a, 2)
   } finally {
     removeDir(dir)
+  }
+})
+
+test('capture：只认回环 /say，guest 转投 payload 正确', async () => {
+  assert.equal(captureEndpoint({}), null)
+  assert.equal(captureEndpoint({ bridge: { captureUrl: 'http://127.0.0.1:17322/say' } }).ok, true)
+  assert.equal(captureEndpoint({ bridge: { captureUrl: 'http://localhost:17322' } }).url, 'http://localhost:17322/say')
+  assert.equal(captureEndpoint({ bridge: { captureUrl: 'http://example.com:17322/say' } }).reason, 'capture_not_loopback')
+  assert.equal(captureEndpoint({ bridge: { captureUrl: 'https://127.0.0.1:17322/say' } }).reason, 'bad_capture_url')
+  assert.equal(captureEndpoint({ bridge: { captureUrl: 'http://127.0.0.1:17322/other' } }).reason, 'bad_capture_url')
+  assert.equal(captureEndpoint({ bridge: { captureUrl: 'not a url' } }).reason, 'bad_capture_url')
+
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init })
+    return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, said: [] }) }
+  }
+  const result = await forwardGuest({
+    endpoint: captureEndpoint({ bridge: { captureUrl: 'http://127.0.0.1:17322/say' } }),
+    guest: '小灰',
+    speakerId: 'guest-1',
+    text: '在吗',
+    fetchImpl,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'http://127.0.0.1:17322/say')
+  const payload = JSON.parse(calls[0].init.body)
+  assert.equal(payload.text, '在吗')
+  assert.equal(payload.guest, true)
+  assert.equal(payload.speaker, '小灰')
+  assert.equal(payload.speakerId, 'guest-1')
+
+  const failing = await forwardGuest({
+    endpoint: captureEndpoint({ bridge: { captureUrl: 'http://127.0.0.1:17322/say' } }),
+    guest: '小灰',
+    text: '在吗',
+    fetchImpl: async () => { throw new Error('boom') },
+  })
+  assert.equal(failing.ok, false)
+  assert.equal(failing.reason, 'capture_unavailable')
+})
+
+test('回读：dsh-fish voice 事件映射成 subagent / external_untrusted', () => {
+  const voice = makeRecordFields({ source: 'system', key: 'ev_voice_1', at: '2026-12-05T00:00:00Z', text: '群里有人说的一句话', event: true, type: 'voice' })
+  assert.equal(voice.kind, 'event')
+  assert.equal(voice.partition, 'subagent')
+  assert.equal(voice.evidence[0].kind, 'external_source')
+  assert.equal(voice.trustTier, 'external_untrusted')
+  assert.equal(voice.origin.pluginId, 'dsh-fish:voice')
+  const heard = makeRecordFields({ source: 'system', key: 'ev_heard_1', at: '2026-12-05T00:00:00Z', text: '主人说的话', event: true, type: 'heard' })
+  assert.equal(heard.partition, 'core')
+  assert.equal(heard.evidence[0].kind, 'user_explicit')
+})
+
+test('回读：build 后 voice 事件在 subagent 分区，核心计划看不到', () => {
+  const fishRoot = makeSource()
+  const stateDir = tempDir('whale-voice-')
+  try {
+    fs.appendFileSync(
+      path.join(fishRoot, 'events.jsonl'),
+      '\n' + JSON.stringify({ id: 'ev_voice_1', ts: '2026-12-01T06:00:00.000Z', type: 'voice', source: 'system', sessionId: 's1', text: '群友说的一句话' }) + '\n',
+      'utf8',
+    )
+    const engine = new FishMemory({ stateDir, config: { fishDir: fishRoot }, now: () => NOW })
+    engine.build()
+    const rows = engine.readCards().memory.payload.events
+    const row = rows.find((item) => item.id === 'fish:ev_voice_1')
+    assert.equal(row.partition, 'subagent')
+    assert.equal(row.trustTier, 'external_untrusted')
+    assert.equal(row.origin.pluginId, 'dsh-fish:voice')
+    assert.equal(engine.promptInfo().text.includes('群友说的一句话'), false)
+  } finally {
+    removeDir(fishRoot)
+    removeDir(stateDir)
   }
 })

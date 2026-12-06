@@ -125,6 +125,8 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 
 桥 `/say` 默认关；开启后必须带 `Authorization: Bearer <token>`（或浏览器同源）。guest 内容只落 subagent 分区的 external_untrusted 候选与 `<stateDir>/bridge/say.jsonl` 投递队列，不写 dsh-fish 的 events.jsonl；批准也进不了 core/identity。
 
+**接 dsh-fish capture**：把 dsh-fish 自己的 `config.bridge.port` 打开（例如 17322，需重载 dsh-fish），再把 `bridge.captureUrl` 配成 `http://127.0.0.1:17322`；之后 `/bridge/say` 会把 guest 原文转投它的 `/say`（`guest:true`），本地下次 `fish_build` 读回时 `voice` 事件按 subagent/external 处理。转投失败只记审计，本地队列与候选仍保留。
+
 - 协议版本用 `?protocolVersion=` 或 `x-whalesong-protocol` 传；不认识就 400 `protocol_unsupported`（`/status` 例外，仍报可用版本）。
 - 写接口（propose/confirm/revise/…）已上线；`/project` 会冻结计划并把指纹写进 `served/served-plan.jsonl` 与 `served/injected-ring.json`（每 scope K=20，只存头尾与哈希，不存正文）。
 - `audit.jsonl` 记 actor/action/revision/原因码；幂等键同 key 再来一次只回放摘要，不重做。
@@ -173,6 +175,9 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `subagent.timeoutMs` | `120000` | 一次编排的超时 |
 | `bridge.enabled` | `false` | 桥 `/say` 总开关（默认关） |
 | `bridge.token` | `''` | 开启后外部进程必须带的 Bearer token |
+| `bridge.captureUrl` | `''` | dsh-fish 回环 `/say` 地址（只认 127.0.0.1/localhost） |
+| `bridge.captureTimeoutMs` | `30000` | 转投超时 |
+| `lock.ttlMs` | `30000` | 跨进程提交锁的陈旧判定 |
 
 ## MCP 映射
 
@@ -187,11 +192,13 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 - 原文只读、指针化、按需回查；不进三卡、不进 identity、不产记忆候选、永不出境。
 - 出境默认关：`egressOptIn=false` 时子代理/外部客户端拿到的计划是 `egress_disabled`。
 - 证据只认人说的：assistant 侧原文只能证明「她说过」，永不作证；`echoed` 原文不作证据。
+- 多进程共享同一 `stateDir`：写端点先抢 `commit.lock`，抢不到返回 409 `service_locked`；读不受影响。
+- 桥 guest 内容回读（dsh-fish 的 `voice` 事件）只进 subagent 分区，核心计划硬拒。
 
 ## 文档与测试
 
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 201 例
+- `node --test` — 210 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

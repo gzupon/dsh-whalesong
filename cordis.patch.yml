@@ -57,6 +57,12 @@
         bridge:
           enabled: false
           token: ''
+          # dsh-fish 的回环投递口（它自己的 config.bridge.port 要开）；留空 = 只入本地队列
+          captureUrl: ''
+          captureTimeoutMs: 30000
+        # 跨进程提交锁：拿不到就 service_locked；持有者超过 ttl 视为陈旧
+        lock:
+          ttlMs: 30000
         # 遗忘曲线：每 N 天降一档
         decayIntervalDays: 7
         # 多少天后可归档（只改标记，不删原文）
