@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.51.0 — 2026-12-06
+
+M1 服务进程骨架 + named pipe：
+
+- 新增 `lib/service.js` / `scripts/serve.mjs`：独立进程托管同一套 API handler，默认挂 Windows named pipe（Unix socket），可选 loopback HTTP；默认不开 HTTP。
+- 单写者租约：服务写 `<stateDir>/service.json`；插件进程看到另一个活 PID 的租约时 commit 返回 `service_locked`（读仍可），服务进程自身放行；退出删租约，陈旧租约按 PID 存活忽略。
+- `npm run serve` 入口；测试 230 → **232**（named pipe 真请求 + 租约拦截）。
+- 仍保持 M0 默认：不自动 spawn，服务运行时需停用插件。
+
 ## 0.50.0 — 2026-12-06
 
 定下 `unauthorized_scope` / `commit_failed` 的口径并接线：
