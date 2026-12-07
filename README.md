@@ -244,7 +244,7 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 
 - 默认只开 **named pipe**：Windows `\\.\pipe\whalesong-<hash>`，Unix 是 `<stateDir>/whalesong.sock`；`--port 0` 不开 HTTP。
 - 要 loopback HTTP 才传 `--port <port>`；写入口建议配 `--token`。
-- 服务进程会写 `<stateDir>/service.json` 租约。插件进程看到另一个活 PID 的租约时，commit 返回 `service_locked`（读仍可）；服务进程自己放行。服务退出会删租约；崩溃留下的陈旧租约按 PID 是否存活忽略。
+- 服务进程会写 `<stateDir>/service.json` 租约。插件进程看到另一个活 PID 的租约时，commit 返回 `service_locked`（读仍可）；服务进程自己放行。服务退出会删租约；崩溃留下的陈旧租约按 PID 是否存活忽略。`/status.service` 显示 `m0`/`m1`、`readOnly` 与当前 holder。
 - 客户端可以直接对 named pipe 发 HTTP（Node：`http.request({ socketPath })`），端点和 HTTP 版一致。MCP 客户端设 `DSH_WHALESONG_PIPE` 即可走 pipe。
 - 压测：`npm run stress -- --seconds 10 --clients 16`。样例（本机 2 秒 / 6 客户端）：451 请求、90 次转写、0 失败、p95 47ms。named pipe 客户端建议 `Connection: close` 或对 EPIPE 重试。
 

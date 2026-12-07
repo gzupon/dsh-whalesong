@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.54.0 — 2026-12-07
+
+M1 可观测性与断线重试：
+
+- `/status.service` 暴露 `m0`/`m1`、`readOnly` 与当前 `service.json` holder；插件进程能直接看出自己是否处于只读。
+- MCP over pipe 的 GET/HEAD 对 `EPIPE`/`ECONNRESET`/`ECONNREFUSED` 自动重试一次；写请求不重试，避免重复 propose/confirm。
+- 测试仍 235（新增 service 模式断言，不新增用例）。
+
 ## 0.53.0 — 2026-12-06
 
 MCP 支持 named pipe：

@@ -43,7 +43,7 @@ v4.3 §16 要求把 `whalesong.project/recall/search/propose/confirm/ingest/stat
 - `DSH_WHALESONG_API` 指到鲸歌页面接口的那个前缀；端口以 `dsh web` 实际为准（本机是 `127.0.0.1:<port>`）。
 - 配了 `config.apiToken` 时把同一个口令填进 `DSH_WHALESONG_TOKEN`；写端点会要求 Bearer。
 - `DSH_WHALESONG_PIPE` 非空时走 HTTP-over-named-pipe：Windows 例如 `\\.\pipe\whalesong-<hash>`，Unix 是 `<stateDir>/whalesong.sock`；此时 `DSH_WHALESONG_API` 只取路径前缀（默认 `/whalesong/api`）。pipe 不存在会直接报 JSON-RPC 错误，不静默回 HTTP。
-- pipe 连接用 `Connection: close`；长跑客户端对 EPIPE 要重试（named pipe 上的 HTTP keep-alive 不保证）。
+- pipe 连接用 `Connection: close`；读请求（GET/HEAD）对 `EPIPE`/`ECONNRESET`/`ECONNREFUSED` 自动重试一次；写请求不重试，避免重复 propose/confirm。
 - 浏览器页面和 MCP 共用同一个前缀；前缀会随热载向后挪，重启宿主后回到第一格。MCP 侧如果对不上，重启宿主最省事。
 
 ## 直接跑（不含宿主）

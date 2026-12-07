@@ -156,7 +156,7 @@ export function createMcpServer({
     return parsed
   }
 
-  function callPipe(method, route, body = null) {
+  function callPipeOnce(method, route, body = null) {
     return new Promise((resolve, reject) => {
       let prefix = '/whalesong/api'
       try { prefix = new URL(base).pathname.replace(/\/+$/, '') || '/whalesong/api' } catch { /* 用默认前缀 */ }
@@ -193,6 +193,21 @@ export function createMcpServer({
       if (payload) req.write(payload)
       req.end()
     })
+  }
+
+  /**
+   * 只有读请求自动重试一次：EPIPE/ECONNRESET/ECONNREFUSED 常见于服务重启瞬间。
+   * 写请求不重试，避免把一次 propose/confirm 变成两次。
+   */
+  async function callPipe(method, route, body = null) {
+    try {
+      return await callPipeOnce(method, route, body)
+    } catch (error) {
+      const code = String(error?.code ?? '')
+      if (!['GET', 'HEAD'].includes(method) || !['EPIPE', 'ECONNRESET', 'ECONNREFUSED'].includes(code)) throw error
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return callPipeOnce(method, route, body)
+    }
   }
 
   async function callHttp(method, route, body = null) {
@@ -239,7 +254,7 @@ export function createMcpServer({
         const result = {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: '0.53.0' },
+          serverInfo: { name: SERVER_NAME, version: '0.54.0' },
         }
         return notification ? null : { jsonrpc: '2.0', id, result }
       }
