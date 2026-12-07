@@ -62,6 +62,19 @@ const TOOLS = [
     },
   },
   {
+    name: 'whalesong_consult',
+    description: 'Run one frozen-plan consultation through the host plugin. Requires subagent.enabled + egressOptIn on the server; only the plugin HTTP API can run agent-loop/host drivers (M1 pipe returns 501).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string' },
+        model: { type: 'string' },
+      },
+      required: ['task'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'whalesong_propose',
     description: 'Propose a memory/event candidate; it lands in the pending queue for human adjudication, never directly in cards. HTTP writes are owner-level; conversation-scoped writes must use the host tool (no host session over MCP).',
     inputSchema: {
@@ -244,6 +257,7 @@ export function createMcpServer({
     }
     if (name === 'whalesong_recall') return callHttp('GET', '/recall' + queryOf(input, ['id']))
     if (name === 'whalesong_search') return callHttp('GET', '/search' + queryOf(input, ['query', 'limit']))
+    if (name === 'whalesong_consult') return callHttp('POST', '/consult', input)
     if (name === 'whalesong_propose') return callHttp('POST', '/propose', input)
     if (name === 'whalesong_confirm') return callHttp('POST', '/confirm', input)
     if (name === 'whalesong_ingest') return callHttp('POST', '/ingest', input)
@@ -262,7 +276,7 @@ export function createMcpServer({
         const result = {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: '0.56.0' },
+          serverInfo: { name: SERVER_NAME, version: '0.57.0' },
         }
         return notification ? null : { jsonrpc: '2.0', id, result }
       }

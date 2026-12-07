@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.57.0 — 2026-12-07
+
+MCP 第八个工具：`whalesong_consult`：
+
+- 新增 `POST /consult {task, model}`，复用 whale_consult 的冻结计划/驱动逻辑；仅宿主插件提供 consult 回调，M1 服务进程返回 501。
+- MCP 映射加 `whalesong_consult`（HTTP）；仍不映射 `/transcript/tail`。
+- 测试 236 → **237**。
+
 ## 0.56.0 — 2026-12-07
 
 默认驱动与 speaker 过滤：

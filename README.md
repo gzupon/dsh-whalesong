@@ -122,6 +122,7 @@ POST <prefix>/resolve   { "winnerId": "mem_…", "loserIds": ["mem_…"], "decis
 POST <prefix>/purge     { "id": "mem_…" }
 POST <prefix>/promote   { "id": "mem_…", "confirmation": true }
 POST <prefix>/ingest    { "source": "session-transcript", "cursor": { "sessions": { "<sessionId>": 123 } } }
+POST <prefix>/consult   { "task": "…", "model": "qwen-max" }   # 仅宿主插件；M1 pipe 501
 POST <prefix>/transcript { "planId": "sha256:…", "childId": "…", "transport": "agent-loop", "tokens": 2216, "readFrom": {} }
 POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false&speaker=owner
@@ -250,7 +251,7 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 
 ## MCP 映射
 
-`mcp/server.mjs` 是一个零依赖的 stdio MCP 服务，把 `whalesong.status / project / recall / search / propose / confirm / ingest` 接到本机 HTTP API（详见 [mcp/README.md](mcp/README.md)）。
+`mcp/server.mjs` 是一个零依赖的 stdio MCP 服务，把 `whalesong.status / project / recall / search / consult / propose / confirm / ingest` 接到本机 HTTP API（详见 [mcp/README.md](mcp/README.md)）。`whalesong_consult` 只在宿主插件 HTTP 上可用；M1 服务进程没有 DSH ctx，pipe 模式返回 501。
 **不映射 `/transcript/tail`**：原文不出境、不出本机。配置模板在 `mcp/cordis.patch.yml`。
 
 ## 边界
@@ -270,5 +271,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 236 例
+- `node --test` — 237 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

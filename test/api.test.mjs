@@ -627,3 +627,39 @@ test('POST /transcript：服务租约挡住时 409 service_locked', async () => 
   assert.equal(result.res.status, 409)
   assert.equal(result.body.reason, 'service_locked')
 })
+
+test('POST /consult：有 consult 回调才 200；缺 task 400；没回调 501', async () => {
+  const { engine } = setup()
+  const handler = createApiHandler({
+    engineFor: () => engine,
+    consult: async (input) => ({ ok: true, mode: 'test', task: input.task, model: input.model }),
+  })
+  const response = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/consult',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ task: '看计划', model: 'qwen-max' }),
+  })
+  assert.equal(response.res.status, 200)
+  assert.equal(response.body.ok, true)
+  assert.equal(response.body.task, '看计划')
+  assert.equal(response.body.model, 'qwen-max')
+
+  const missing = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/consult',
+    headers: { host: 'h', origin: 'http://h' },
+    body: '{}',
+  })
+  assert.equal(missing.res.status, 400)
+  assert.equal(missing.body.error, 'missing-task')
+
+  const noConsult = createApiHandler({ engineFor: () => engine })
+  const unavailable = await run(noConsult, {
+    method: 'POST',
+    url: '/whalesong/api/consult',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ task: 'x' }),
+  })
+  assert.equal(unavailable.res.status, 501)
+})

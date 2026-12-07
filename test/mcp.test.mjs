@@ -32,6 +32,7 @@ test('mcp：tools/list 映射 7 个工具，不映射 /transcript/tail', async (
     'whalesong_project',
     'whalesong_recall',
     'whalesong_search',
+    'whalesong_consult',
     'whalesong_propose',
     'whalesong_confirm',
     'whalesong_ingest',
@@ -101,6 +102,10 @@ test('mcp：propose/confirm/ingest 走 POST；ok:false 标 isError', async () =>
   await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'whalesong_ingest', arguments: { source: 'session-transcript', cursor: { sessions: { s1: 7 } } } } })
   assert.equal(impl.calls[2].body.source, 'session-transcript')
   assert.deepEqual(impl.calls[2].body.cursor, { sessions: { s1: 7 } })
+  await server.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'whalesong_consult', arguments: { task: '看计划', model: 'qwen-max' } } })
+  assert.equal(impl.calls[3].url, 'http://127.0.0.1:59668/whalesong/api/consult')
+  assert.equal(impl.calls[3].body.task, '看计划')
+  assert.equal(impl.calls[3].body.model, 'qwen-max')
 
   const rejecting = stubFetch({ ok: false, reason: 'lineage_echo' })
   const strict = createMcpServer({ fetchImpl: rejecting })

@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=51'
-import { detectEstimator } from './lib/estimator.js?rev=51'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=51'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=51'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=51'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=51'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=51'
+import { FishMemory } from './lib/engine.js?rev=52'
+import { detectEstimator } from './lib/estimator.js?rev=52'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=52'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=52'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=52'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=52'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=52'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -362,7 +362,7 @@ tool({
   execute: () => engineFor().ingestTranscripts(),
 })
 
-tool({
+const consultDefinition = {
   name: 'whale_consult',
   description: 'Subagent consultation (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task and runs one consultation round. driver=host starts one host subagent through ctx.subagents.startActivation; driver=agent-loop creates a real child Agent via ctx.agents.create and puts the plan in its systemPrompt (tool face restricted to fish_status/fish_recall/memory_recall/memory_write); driver=openai-http calls a configured OpenAI-compatible /chat/completions directly (plan as system message, no tools). Every round records the L3 raw transcript and token usage; memory_write stays dry-run for candidates adjudicated later.',
   parameters: {
@@ -595,7 +595,8 @@ tool({
       clearTimeout(timer)
     }
   },
-})
+}
+tool(consultDefinition)
 
 // 历次热载留下的老 fish_* 工具（audit / brief / contract / cycle / hot / ping /
   // read_fish / revise / verbatim）：注册时没接销毁器，进程里清不掉。用 restrict
@@ -648,7 +649,12 @@ tool({
         const dispose = server.register({
           kind: 'prefix',
           path: prefix,
-          handler: createApiHandler({ engineFor, prefix, config }),
+          handler: createApiHandler({
+            engineFor,
+            prefix,
+            config,
+            consult: (input) => consultDefinition.execute(input, {}),
+          }),
         })
         if (typeof dispose !== 'function') return
         if (typeof ctx.effect === 'function') {
