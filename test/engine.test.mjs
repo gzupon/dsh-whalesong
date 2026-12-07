@@ -833,3 +833,31 @@ test('外部来源：核心层注入也带隔离引用块（§10）', () => {
     teardown(env)
   }
 })
+
+test('写入 scope：自报 conversation 与宿主不一致 → unauthorized_scope；一致才放行', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const denied = env.engine.writeCandidate({
+      text: '不属于这个会话的写法',
+      conversation: 'c1',
+      request: { conversation: 'c2' },
+      sharePolicy: 'conversation_private',
+      apply: true,
+    })
+    assert.equal(denied.ok, false)
+    assert.equal(denied.reason, 'unauthorized_scope')
+
+    const allowed = env.engine.writeCandidate({
+      text: '属于当前会话的写法',
+      conversation: 'c1',
+      request: { conversation: 'c1' },
+      sharePolicy: 'conversation_private',
+      apply: true,
+    })
+    assert.equal(allowed.ok, true)
+    assert.equal(allowed.record.scope.conversation, 'c1')
+  } finally {
+    teardown(env)
+  }
+})

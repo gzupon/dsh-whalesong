@@ -587,3 +587,30 @@ test('POST /ingest：cursor 原样传到引擎；非对象 400', async () => {
   assert.equal(bad.res.status, 400)
   assert.equal(bad.body.error, 'bad_cursor')
 })
+
+test('写端点：unauthorized_scope → 403；commit 意外异常 → 500 commit_failed', async () => {
+  const { engine, handler } = setup()
+  engine.writeCandidate = () => ({ ok: false, reason: 'unauthorized_scope' })
+  const denied = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/propose',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ text: '跨会话写法', conversation: 'c1' }),
+  })
+  assert.equal(denied.res.status, 403)
+  assert.equal(denied.body.reason, 'unauthorized_scope')
+
+  const throwingEngine = {
+    build: () => { throw new Error('boom') },
+  }
+  const throwingHandler = createApiHandler({ engineFor: () => throwingEngine })
+  const failed = await run(throwingHandler, {
+    method: 'POST',
+    url: '/whalesong/api/build',
+    headers: { host: 'h', origin: 'http://h' },
+    body: '{}',
+  })
+  assert.equal(failed.res.status, 500)
+  assert.equal(failed.body.reason, 'commit_failed')
+  assert.equal(String(failed.body.message).includes('boom'), true)
+})

@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.50.0 — 2026-12-06
+
+定下 `unauthorized_scope` / `commit_failed` 的口径并接线：
+
+- `unauthorized_scope`：写入侧 conversation scope 无法由宿主会话证明（自报不同 conversation，或宿主无 conversation 却要求写会话级记录）→ 403。HTTP `/propose` 不再把 body 的 conversation 当作请求 R，避免客户端自证。
+- `commit_failed`：commit 阶段意外异常 → 500，带 reason/message；`revision_conflict`/`ledger_corrupt`/`service_locked` 仍是 409，不混用。
+- 读路径越权仍 `not_found` / `transcript_not_owner` / `transcript_scope_mismatch`，不泄露存在性。
+- 测试 228 → **230**。
+
 ## 0.49.0 — 2026-12-06
 
 收口 host 子代理路径：

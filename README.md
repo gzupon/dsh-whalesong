@@ -129,6 +129,8 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 
 `/ingest` 的 `cursor` 是「已读 offset 下限」，只能向前推进；服务端游标更高时以服务端为准，不会回退重扫。返回里带新的 `cursor.sessions`。`/transcript` 只追加 L3 元数据回执（planId 必填），不写正文。
 
+写入侧 conversation 由宿主会话提供：`/propose` 自报一个与宿主不一致的 `conversation` 会返回 403 `unauthorized_scope`；HTTP 客户端没有宿主会话，所以不要带 `conversation`（要会话级写入请走宿主工具）。commit 阶段意外异常返回 500 `commit_failed`，不伪装成业务拒绝。
+
 桥 `/say` 默认关；开启后必须带 `Authorization: Bearer <token>`（或浏览器同源）。guest 内容只落 subagent 分区的 external_untrusted 候选与 `<stateDir>/bridge/say.jsonl` 投递队列，不写 dsh-fish 的 events.jsonl；批准也进不了 core/identity。
 
 **接 dsh-fish capture**：把 dsh-fish 自己的 `config.bridge.port` 打开（例如 17322，需重载 dsh-fish），再把 `bridge.captureUrl` 配成 `http://127.0.0.1:17322`；之后 `/bridge/say` 会把 guest 原文转投它的 `/say`（`guest:true`），本地下次 `fish_build` 读回时 `voice` 事件按 subagent/external 处理。转投失败只记审计，本地队列与候选仍保留。
@@ -253,5 +255,5 @@ $env:DASHSCOPE_API_KEY = 'sk-...'
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 228 例
+- `node --test` — 230 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时
