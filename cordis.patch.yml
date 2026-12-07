@@ -41,6 +41,9 @@
         principalTimelines: {}
         # 按会话覆盖 timeline（可选）：{ "<sessionId>": "t1" }
         sessionTimelines: {}
+        # 待裁定清理：空 create/未知 op 总是清；true 时连 propose_stale 也清
+        pending:
+          autoDiscardStale: false
         # 原文只读接入：默认关，只写指针；cacheText 才落正文副本
         transcript:
           enabled: false

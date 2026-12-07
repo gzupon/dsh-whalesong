@@ -4,6 +4,7 @@ import fs from 'node:fs'
 
 import { appendLedger, contentHashOf, ledgerPaths, readLedger, readRecords } from '../lib/ledger.js'
 import { appendProposals, applyProposal, listProposals } from '../lib/commit.js'
+import { FishMemory } from '../lib/engine.js'
 import { tempDir, removeDir } from './helpers.mjs'
 
 const at = '2026-12-05T00:00:00Z'
@@ -76,5 +77,19 @@ test('proposals：空 create/未知 op 自动清掉，propose_stale 保留', () 
     const lines = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean)
     assert.equal(lines.length, 1)
     assert.equal(JSON.parse(lines[0]).op, 'propose_stale')
+  } finally { removeDir(dir) }
+})
+
+test('proposals：autoDiscardStale=true 才连 propose_stale 一起清', () => {
+  const dir = tempDir('commit-stale-')
+  try {
+    appendProposals(dir, [{ state: 'missing', op: 'propose_stale', id: 'mem-old', at, revision: 1 }])
+    assert.equal(listProposals(dir).length, 1)
+    assert.equal(listProposals(dir, { autoDiscardStale: true }).length, 0)
+    assert.equal(listProposals(dir).length, 0)
+
+    appendProposals(dir, [{ state: 'missing', op: 'propose_stale', id: 'mem-old', at, revision: 2 }])
+    const engine = new FishMemory({ stateDir: dir, config: { pending: { autoDiscardStale: true } } })
+    assert.equal(engine.listProposals().proposals.length, 0)
   } finally { removeDir(dir) }
 })
