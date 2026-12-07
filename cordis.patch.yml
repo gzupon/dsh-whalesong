@@ -53,7 +53,7 @@
         subagent:
           enabled: false
           # host = 经宿主子代理；agent-loop = 自建真 Agent（计划进 systemPrompt）；openai-http = 直连
-          driver: host
+          driver: agent-loop
           provider: ''
           # agent-loop 的 LLM provider（宿主已注册）
           llmProvider: ''

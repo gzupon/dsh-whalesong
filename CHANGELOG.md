@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.56.0 — 2026-12-07
+
+默认驱动与 speaker 过滤：
+
+- `subagent.driver` 默认从 `host` 改为 `agent-loop`：默认咨询把计划放进 systemPrompt；`host` 变成显式 fallback（仍受 agentPreset 守卫，计划仍是首条 user 消息）。
+- `/transcript/tail` 新增 `speaker` 过滤参数，按索引里的 speaker/speakerId 匹配；当前源只有 `owner`/`model`，群聊/外客仍无数据。
+- 测试仍 236（speaker 断言并入 tail 用例）。
+
 ## 0.55.0 — 2026-12-07
 
 验证发现并修掉四处不一致：

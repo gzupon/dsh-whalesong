@@ -33,6 +33,9 @@ test('transcript tail：默认过滤 echoed，双帽截断有标记', () => {
     const limited = readTranscriptTail({ sessionsRoot: root, stateDir: state, sessionId: 's1', includeEcho: true, limit: 1 })
     assert.equal(limited.messages.length, 1)
     assert.equal(limited.truncated, true)
+    const ownerOnly = readTranscriptTail({ sessionsRoot: root, stateDir: state, sessionId: 's1', includeEcho: true, speaker: 'owner' })
+    assert.equal(ownerOnly.messages.length, 1)
+    assert.equal(ownerOnly.messages[0].speaker, 'owner')
     assert.equal(readTranscriptTail({ sessionsRoot: root, stateDir: state, sessionId: 's1', clientKind: 'subagent' }).reason, 'transcript_egress_forbidden')
   } finally { removeDir(root); removeDir(state) }
 })

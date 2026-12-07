@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=50'
-import { detectEstimator } from './lib/estimator.js?rev=50'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=50'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=50'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=50'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=50'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=50'
+import { FishMemory } from './lib/engine.js?rev=51'
+import { detectEstimator } from './lib/estimator.js?rev=51'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=51'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=51'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=51'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=51'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=51'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -378,7 +378,7 @@ tool({
     const subagentConfig = config.subagent && typeof config.subagent === 'object' ? config.subagent : {}
     if (subagentConfig.enabled !== true) return { ok: false, reason: 'subagent_disabled' }
     if (config.egressOptIn !== true) return { ok: false, reason: 'egress_disabled' }
-    const driver = String(subagentConfig.driver ?? 'host')
+    const driver = String(subagentConfig.driver ?? 'agent-loop')
     const task = String(args?.task ?? '').trim()
     if (!task) return { ok: false, reason: 'empty_task' }
     const model = String(args?.model ?? subagentConfig.model ?? '').trim()

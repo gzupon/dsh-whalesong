@@ -124,10 +124,10 @@ POST <prefix>/promote   { "id": "mem_…", "confirmation": true }
 POST <prefix>/ingest    { "source": "session-transcript", "cursor": { "sessions": { "<sessionId>": 123 } } }
 POST <prefix>/transcript { "planId": "sha256:…", "childId": "…", "transport": "agent-loop", "tokens": 2216, "readFrom": {} }
 POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
-GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
+GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false&speaker=owner
 ```
 
-`/ingest` 的 `cursor` 是「已读 offset 下限」，只能向前推进；服务端游标更高时以服务端为准，不会回退重扫。返回里带新的 `cursor.sessions`。`/transcript` 只追加 L3 元数据回执（planId 必填），不写正文。
+`/ingest` 的 `cursor` 是「已读 offset 下限」，只能向前推进；服务端游标更高时以服务端为准，不会回退重扫。返回里带新的 `cursor.sessions`。`/transcript` 只追加 L3 元数据回执（planId 必填），不写正文。`/transcript/tail` 的 `speaker` 只匹配索引里实际存在的说话人（当前是 `owner`/`model`）；群聊/外客 speaker 字段不在本地 DSH 日志里，暂时过滤不到。
 
 写入侧 conversation 由宿主会话提供：`/propose` 自报一个与宿主不一致的 `conversation` 会返回 403 `unauthorized_scope`；HTTP 客户端没有宿主会话，所以不要带 `conversation`（要会话级写入请走宿主工具）。commit 阶段意外异常返回 500 `commit_failed`，不伪装成业务拒绝。
 
@@ -179,7 +179,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `transcript.cacheText` | `false` | 开启才在 `<stateDir>/transcripts/<sessionId>.body.jsonl` 落正文副本；清理=删这些文件并关掉开关 |
 | `sessionTimelines` | `{}` | 按会话覆盖 timeline：`{ "<sessionId>": "t1" }` |
 | `subagent.enabled` | `false` | `whale_consult` 总开关 |
-| `subagent.driver` | `host` | `host` = 经宿主子代理；`agent-loop` = 自建真 Agent（计划进 systemPrompt）；`openai-http` = 直连 `/chat/completions` |
+| `subagent.driver` | `agent-loop` | `agent-loop` = 自建真 Agent（计划进 systemPrompt）；`host` = 经宿主子代理；`openai-http` = 直连 `/chat/completions` |
 | `subagent.provider` | `''` | 宿主路径的 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
 | `subagent.llmProvider` | `''` | `agent-loop` 的 LLM provider id（宿主已注册，如 `deepseek-account`） |
 | `subagent.baseUrl` | `''` | 直连 base URL（https；回环 http 也收）；自动补 `/chat/completions` |
@@ -199,7 +199,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 
 ## 咨询驱动（可选）
 
-默认 `driver: host`，经宿主子代理。host 路径默认要求 `subagent.agentPreset`（没配就拒绝，避免继承父级全工具）；失败轮也会落 L3/审计。注意：host 路径的计划仍是**首条 user 消息**，不是 systemPrompt；要 system 段请用 `agent-loop`（或 `openai-http` 的 system message，但无工具）。
+默认 `driver: agent-loop`，计划进子 Agent 的 systemPrompt。`driver: host` 是显式 fallback：经宿主子代理，默认要求 `subagent.agentPreset`（没配就拒绝，避免继承父级全工具）；失败轮也会落 L3/审计。注意：host 路径的计划仍是**首条 user 消息**，不是 systemPrompt；要 system 段用 `agent-loop`（或 `openai-http` 的 system message，但无工具）。
 
 `driver: agent-loop` 用 `ctx.agents.create({ setup })` 起一个真子 Agent：计划注册成 child 的 **systemPrompt section**，工具面收到 `fish_status / fish_recall / memory_recall / memory_write`，`followup` 任务、`whenIdle` 等结果、结束后 `dispose`。保留 DSH 的工具/会话，但绕过 subagent 容量与目录，是一次性咨询，不保留 child 供后续消息。宿主必须有 LLM provider（返回值带 `planChars` / `planRecords`；后者为 0 说明这次出境计划是空的）：
 

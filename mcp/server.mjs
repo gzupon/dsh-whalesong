@@ -262,7 +262,7 @@ export function createMcpServer({
         const result = {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: '0.55.0' },
+          serverInfo: { name: SERVER_NAME, version: '0.56.0' },
         }
         return notification ? null : { jsonrpc: '2.0', id, result }
       }

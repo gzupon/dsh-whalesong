@@ -170,14 +170,14 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
 
     const noEgressCtx = fakeCtx(services)
     const noEgressState = tempDir('fish-state-noegress-')
-    const noEgress = apply(noEgressCtx, { stateDir: noEgressState, fishDir: fishRoot, subagent: { enabled: true, provider: 'local' } })
+    const noEgress = apply(noEgressCtx, { stateDir: noEgressState, fishDir: fishRoot, subagent: { enabled: true, driver: 'host', provider: 'local' } })
     assert.equal((await noEgressCtx.toolsList().find((tool) => tool.name === 'whale_consult').execute({ task: 'x' })).reason, 'egress_disabled')
     noEgress()
     removeDir(noEgressState)
 
     const noProviderCtx = fakeCtx(services)
     const noProviderState = tempDir('fish-state-noprovider-')
-    const noProvider = apply(noProviderCtx, { stateDir: noProviderState, fishDir: fishRoot, egressOptIn: true, subagent: { enabled: true } })
+    const noProvider = apply(noProviderCtx, { stateDir: noProviderState, fishDir: fishRoot, egressOptIn: true, subagent: { enabled: true, driver: 'host' } })
     assert.equal((await noProviderCtx.toolsList().find((tool) => tool.name === 'whale_consult').execute({ task: 'x' })).reason, 'subagent_unavailable')
     noProvider()
     removeDir(noProviderState)
@@ -187,7 +187,7 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
       stateDir,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max' },
     })
     const tool = (name) => ctx.toolsList().find((row) => row.name === name)
     assert.equal(tool('fish_build').execute({}).ok, true)
@@ -354,7 +354,7 @@ test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async (
       stateDir: stateNoPreset,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, provider: 'local', model: 'm' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'm' },
     })
     noPresetCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
     const rejected = await noPresetCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })
@@ -368,7 +368,7 @@ test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async (
       stateDir: stateFailure,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, provider: 'local', agentPreset: 'whale-consult', model: 'm' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'whale-consult', model: 'm' },
     })
     failCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
     const failed = await failCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })
