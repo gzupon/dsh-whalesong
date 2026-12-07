@@ -199,7 +199,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 
 ## 咨询驱动（可选）
 
-默认 `driver: host`，经宿主子代理。host 路径默认要求 `subagent.agentPreset`（没配就拒绝，避免继承父级全工具）；失败轮也会落 L3/审计。
+默认 `driver: host`，经宿主子代理。host 路径默认要求 `subagent.agentPreset`（没配就拒绝，避免继承父级全工具）；失败轮也会落 L3/审计。注意：host 路径的计划仍是**首条 user 消息**，不是 systemPrompt；要 system 段请用 `agent-loop`（或 `openai-http` 的 system message，但无工具）。
 
 `driver: agent-loop` 用 `ctx.agents.create({ setup })` 起一个真子 Agent：计划注册成 child 的 **systemPrompt section**，工具面收到 `fish_status / fish_recall / memory_recall / memory_write`，`followup` 任务、`whenIdle` 等结果、结束后 `dispose`。保留 DSH 的工具/会话，但绕过 subagent 容量与目录，是一次性咨询，不保留 child 供后续消息。宿主必须有 LLM provider（返回值带 `planChars` / `planRecords`；后者为 0 说明这次出境计划是空的）：
 
