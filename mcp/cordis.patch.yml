@@ -22,4 +22,6 @@
           DSH_WHALESONG_API: 'http://127.0.0.1:<Web 端口>/whalesong/api'
           # 配了 config.apiToken 就填同一个口令；否则留空
           DSH_WHALESONG_TOKEN: ''
+          # 可选：M1 服务进程的 named pipe；非空时 API 只取路径前缀
+          DSH_WHALESONG_PIPE: ''
         failOnStartupError: true

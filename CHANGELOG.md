@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.53.0 — 2026-12-06
+
+MCP 支持 named pipe：
+
+- `mcp/server.mjs` 新增 `socketPath` / `DSH_WHALESONG_PIPE`：非空时走 HTTP-over-named-pipe，不再用 fetch；pipe 不存在直接报 JSON-RPC 错误，不静默回 HTTP。
+- 复用 M1 服务进程的 named pipe；`DSH_WHALESONG_API` 只取路径前缀，连接用 `Connection: close`，默认 30s 超时。
+- MCP 文档与配置模板补 `DSH_WHALESONG_PIPE`；serverInfo 版本 0.53.0。
+- 测试 233 → **235**（MCP over pipe 成功 + 缺 pipe 报错）。
+
 ## 0.52.0 — 2026-12-06
 
 M1 服务压测：

@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 
 import { DEFAULT_API, MCP_PROTOCOL_VERSION, createMcpServer, toolSchemas } from '../mcp/server.mjs'
+import { startWhalesongService } from '../lib/service.js'
+import { removeDir, tempDir } from './helpers.mjs'
 
 function stubFetch(payload = { ok: true }) {
   const calls = []
@@ -108,4 +112,43 @@ test('mcp：未知方法 -32601，未知工具 -32602，坏消息 -32600', async
   assert.equal(badTool.error.code, -32602)
   const bad = await server.handle(null)
   assert.equal(bad.error.code, -32600)
+})
+
+test('mcp over pipe：socketPath 走 named pipe，不再走 fetch', async () => {
+  const state = tempDir('mcp-pipe-')
+  const pipe = process.platform === 'win32'
+    ? `\\\\.\\pipe\\whalesong-mcp-${randomUUID()}`
+    : path.join(state, 'whalesong.sock')
+  const service = await startWhalesongService({ stateDir: state, pipe, port: 0 })
+  try {
+    const server = createMcpServer({
+      socketPath: pipe,
+      fetchImpl: () => { throw new Error('must not use fetch') },
+    })
+    const response = await server.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'whalesong_status', arguments: {} },
+    })
+    assert.equal(response.result.isError, false)
+    const body = JSON.parse(response.result.content[0].text)
+    assert.equal(body.api, 4)
+    assert.equal(body.initialized, false)
+  } finally {
+    await service.close().catch(() => {})
+    removeDir(state)
+  }
+})
+
+test('mcp over pipe：pipe 不存在时返回 JSON-RPC 错误，不静默回 HTTP', async () => {
+  const server = createMcpServer({ socketPath: '\\\\.\\pipe\\whalesong-missing-' + randomUUID() })
+  const response = await server.handle({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'whalesong_status', arguments: {} },
+  })
+  assert.equal(response.error.code, -32603)
+  assert.ok(String(response.error.message).length > 0)
 })

@@ -16,6 +16,7 @@
  *
  * 也可以用 HTTP 直接打同一组端点，不走 MCP。
  */
+import http from 'node:http'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -129,14 +130,73 @@ function queryOf(input = {}, keys = []) {
  * @param {object} options
  * @param {string} [options.apiBase]
  * @param {string} [options.token]
+ * @param {string} [options.socketPath] 非空 = 走 named pipe / unix socket 的 HTTP-over-pipe
+ * @param {number} [options.pipeTimeoutMs]
  * @param {Function} [options.fetchImpl]
  */
-export function createMcpServer({ apiBase = DEFAULT_API, token = '', fetchImpl = globalThis.fetch } = {}) {
+export function createMcpServer({
+  apiBase = DEFAULT_API,
+  token = '',
+  socketPath = '',
+  pipeTimeoutMs = 30000,
+  fetchImpl = globalThis.fetch,
+} = {}) {
   const base = String(apiBase).replace(/\/+$/, '')
+  const pipe = String(socketPath ?? '').trim()
   const headers = { accept: 'application/json' }
   if (token) headers.authorization = `Bearer ${token}`
 
+  function parseBody(text) {
+    let parsed = null
+    try {
+      parsed = text ? JSON.parse(text) : null
+    } catch {
+      parsed = { ok: false, error: 'bad-json', raw: text.slice(0, 500) }
+    }
+    return parsed
+  }
+
+  function callPipe(method, route, body = null) {
+    return new Promise((resolve, reject) => {
+      let prefix = '/whalesong/api'
+      try { prefix = new URL(base).pathname.replace(/\/+$/, '') || '/whalesong/api' } catch { /* 用默认前缀 */ }
+      const payload = body == null ? null : Buffer.from(JSON.stringify(body), 'utf8')
+      const requestHeaders = {
+        ...headers,
+        host: 'localhost',
+        connection: 'close',
+        ...(payload == null ? {} : { 'content-type': 'application/json', 'content-length': payload.length }),
+      }
+      const req = http.request({
+        socketPath: pipe,
+        path: prefix + route,
+        method,
+        headers: requestHeaders,
+        agent: false,
+      }, (res) => {
+        const chunks = []
+        res.on('data', (chunk) => chunks.push(chunk))
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8')
+          const parsed = parseBody(text)
+          resolve({
+            status: res.statusCode,
+            ok: res.statusCode >= 200 && res.statusCode < 300 && !(parsed && parsed.ok === false),
+            body: parsed,
+          })
+        })
+      })
+      req.setTimeout(Number(pipeTimeoutMs) || 30000, () => {
+        req.destroy(new Error('pipe timeout'))
+      })
+      req.on('error', reject)
+      if (payload) req.write(payload)
+      req.end()
+    })
+  }
+
   async function callHttp(method, route, body = null) {
+    if (pipe) return callPipe(method, route, body)
     if (typeof fetchImpl !== 'function') throw new Error('fetch is unavailable')
     const init = { method, headers: { ...headers } }
     if (body) {
@@ -145,12 +205,7 @@ export function createMcpServer({ apiBase = DEFAULT_API, token = '', fetchImpl =
     }
     const response = await fetchImpl(base + route, init)
     const text = await response.text()
-    let parsed = null
-    try {
-      parsed = text ? JSON.parse(text) : null
-    } catch {
-      parsed = { ok: false, error: 'bad-json', raw: text.slice(0, 500) }
-    }
+    const parsed = parseBody(text)
     return {
       status: response.status,
       ok: response.ok && !(parsed && parsed.ok === false),
@@ -184,7 +239,7 @@ export function createMcpServer({ apiBase = DEFAULT_API, token = '', fetchImpl =
         const result = {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: '0.40.0' },
+          serverInfo: { name: SERVER_NAME, version: '0.53.0' },
         }
         return notification ? null : { jsonrpc: '2.0', id, result }
       }
@@ -227,6 +282,7 @@ async function runStdio() {
   const server = createMcpServer({
     apiBase: process.env.DSH_WHALESONG_API || DEFAULT_API,
     token: process.env.DSH_WHALESONG_TOKEN || '',
+    socketPath: process.env.DSH_WHALESONG_PIPE || '',
   })
   const rl = createInterface({ input: stdin, crlfDelay: Infinity })
   for await (const line of rl) {
