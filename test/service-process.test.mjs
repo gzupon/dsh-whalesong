@@ -54,6 +54,7 @@ test('service：named pipe 上跑同一套 API；无 pipe/port 拒绝', async ()
     fs.writeFileSync(lease, JSON.stringify({ schema: 'whalesong/service@1', pid: process.ppid, at: new Date().toISOString() }), 'utf8')
     const outside = new FishMemory({ stateDir: state, config: {} })
     assert.equal(outside.build().reason, 'service_locked')
+    assert.equal(outside.recordConsultRound({ planId: 'sha256:test' }).reason, 'service_locked')
     assert.equal(outside.status().service.mode, 'm1')
     fs.writeFileSync(lease, JSON.stringify({ schema: 'whalesong/service@1', pid: process.pid, at: new Date().toISOString() }), 'utf8')
 

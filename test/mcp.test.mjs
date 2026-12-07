@@ -40,6 +40,10 @@ test('mcp：tools/list 映射 7 个工具，不映射 /transcript/tail', async (
   const schemas = toolSchemas()
   assert.equal(schemas[0].name, 'whalesong_status')
   assert.equal(schemas[0].inputSchema.type, 'object')
+  const ingest = schemas.find((tool) => tool.name === 'whalesong_ingest')
+  assert.ok(ingest.inputSchema.properties.cursor)
+  const propose = schemas.find((tool) => tool.name === 'whalesong_propose')
+  assert.equal(Object.hasOwn(propose.inputSchema.properties, 'conversation'), false)
 })
 
 test('mcp：initialize / ping / notification', async () => {
@@ -94,8 +98,9 @@ test('mcp：propose/confirm/ingest 走 POST；ok:false 标 isError', async () =>
 
   await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whalesong_confirm', arguments: { queue: 'write', id: 'pending-1', action: 'approve' } } })
   assert.equal(impl.calls[1].body.action, 'approve')
-  await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'whalesong_ingest', arguments: { source: 'session-transcript' } } })
+  await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'whalesong_ingest', arguments: { source: 'session-transcript', cursor: { sessions: { s1: 7 } } } } })
   assert.equal(impl.calls[2].body.source, 'session-transcript')
+  assert.deepEqual(impl.calls[2].body.cursor, { sessions: { s1: 7 } })
 
   const rejecting = stubFetch({ ok: false, reason: 'lineage_echo' })
   const strict = createMcpServer({ fetchImpl: rejecting })

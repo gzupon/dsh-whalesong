@@ -17,7 +17,7 @@ v4.3 §16 要求把 `whalesong.project/recall/search/propose/confirm/ingest/stat
 | `whalesong_confirm` | `POST /confirm` |
 | `whalesong_ingest` | `POST /ingest` |
 
-`clientKind`/`conversation` 可以请求；`timeline` 与 `profile/owner/principal` 由服务侧决定，传了也会被忽略。
+`clientKind` / `conversation` 可用于读请求（project/recall/search）；写请求是 owner 级，`conversation` 级写入请走宿主工具，MCP 不提供宿主会话身份。`timeline` 与 `profile/owner/principal` 由服务侧决定，传了也会被忽略。
 
 ## 配置（DSH mcp-client bundle）
 

@@ -63,7 +63,7 @@ const TOOLS = [
   },
   {
     name: 'whalesong_propose',
-    description: 'Propose a memory/event candidate; it lands in the pending queue for human adjudication, never directly in cards.',
+    description: 'Propose a memory/event candidate; it lands in the pending queue for human adjudication, never directly in cards. HTTP writes are owner-level; conversation-scoped writes must use the host tool (no host session over MCP).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -73,7 +73,6 @@ const TOOLS = [
         evidenceKind: { type: 'string' },
         audience: { type: 'string', enum: ['private', 'group'] },
         sharePolicy: { type: 'string', enum: ['owner_private', 'conversation_private', 'group_visible'] },
-        conversation: { type: 'string' },
         evidenceHints: { type: 'array', items: { type: 'object' } },
         readFrom: { type: 'object' },
         modelId: { type: 'string' },
@@ -105,7 +104,16 @@ const TOOLS = [
     description: 'Incremental ingestion. Only session-transcript is supported; dsh-fish is read-only and ingested by fish_build.',
     inputSchema: {
       type: 'object',
-      properties: { source: { type: 'string' }, idempotencyKey: { type: 'string' }, expectedRevision: { type: 'integer' } },
+      properties: {
+        source: { type: 'string' },
+        cursor: {
+          type: 'object',
+          description: 'Read-offset floor: { sessions: { <sessionId>: offset } } or { sessionId, offset }. Only advances.',
+          additionalProperties: true,
+        },
+        idempotencyKey: { type: 'string' },
+        expectedRevision: { type: 'integer' },
+      },
       additionalProperties: false,
     },
   },
@@ -254,7 +262,7 @@ export function createMcpServer({
         const result = {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: SERVER_NAME, version: '0.54.0' },
+          serverInfo: { name: SERVER_NAME, version: '0.55.0' },
         }
         return notification ? null : { jsonrpc: '2.0', id, result }
       }

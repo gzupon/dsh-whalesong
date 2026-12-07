@@ -614,3 +614,16 @@ test('写端点：unauthorized_scope → 403；commit 意外异常 → 500 commi
   assert.equal(failed.body.reason, 'commit_failed')
   assert.equal(String(failed.body.message).includes('boom'), true)
 })
+
+test('POST /transcript：服务租约挡住时 409 service_locked', async () => {
+  const { engine, handler } = setup()
+  engine.recordConsultRound = () => ({ ok: false, reason: 'service_locked', holder: { pid: 1 } })
+  const result = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/transcript',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ planId: 'sha256:plan-1' }),
+  })
+  assert.equal(result.res.status, 409)
+  assert.equal(result.body.reason, 'service_locked')
+})

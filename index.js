@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=49'
-import { detectEstimator } from './lib/estimator.js?rev=49'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=49'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=49'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=49'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=49'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=49'
+import { FishMemory } from './lib/engine.js?rev=50'
+import { detectEstimator } from './lib/estimator.js?rev=50'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=50'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=50'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=50'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=50'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=50'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']

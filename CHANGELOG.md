@@ -3,6 +3,16 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.55.0 — 2026-12-07
+
+验证发现并修掉四处不一致：
+
+- MCP `whalesong_ingest` 现在暴露 `cursor`（此前 HTTP 已支持、MCP 没给）。
+- MCP `whalesong_propose` 去掉 `conversation`：HTTP 写入没有宿主会话，传了会被 403 `unauthorized_scope`；写请求只做 owner 级，会话级写入走宿主工具。
+- `recordConsultRound` 也受 M1 `service.json` 租约约束：插件进程在服务运行时返回 `service_locked`；`POST /transcript` 映射为 409。
+- Unix socket 启动先探活再删：活着的服务不会被后来者 unlink 抢走。
+- 测试 235 → **236**。
+
 ## 0.54.0 — 2026-12-07
 
 M1 可观测性与断线重试：
