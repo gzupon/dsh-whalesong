@@ -86,7 +86,7 @@ plugin_manager install_bundle  →  <插件目录>
 数据源、工具与边界的细节折在「总览 · 数据源 · 工具与边界」里，默认收起。
 
 操作只有两个：**刷新**、**建卡 / 重建**（重建会二次确认，往版本链尾追加新版本）。
-有候选待裁定时多出一张「待裁定」卡：子代理写入可以批准进子代理分区或驳回；摄入提案可以确认入账或丢弃。空 create/未知 op 会自动清掉；`propose_stale` 本来就没有正文，默认保留并显示「确认标 stale」；`pending.autoDiscardStale=true` 时才连它一起清。
+有候选待裁定时多出一张「待裁定」卡：子代理写入可以批准进子代理分区或驳回；摄入提案可以确认入账或丢弃。空 create/未知 op 会自动清掉；`propose_stale` 本来就没有正文，默认保留并显示「确认标 stale」。卡片上有「自动清掉 stale 提案」开关，写 `settings.json`，优先于配置里的 `pending.autoDiscardStale`。
 已批准的 subagent 记录在「子代理记录」卡里，可以手动「晋升核心」（服务端仍校验显式确认 + 核验证据）。
 「原文回查」卡可以按 sessionId 看最近原文（留空按 timeline 聚合）；需要 `transcript.enabled`。
 页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
@@ -114,6 +114,7 @@ GET  <prefix>/pending
 GET  <prefix>/usage
 GET  <prefix>/capture/status
 GET  <prefix>/subagent/records
+POST <prefix>/pending/settings { "autoDiscardStale": true }
 POST <prefix>/pending/adjudicate   { "queue": "write|ingest", "id": "…", "action": "approve|reject|confirm" }
 POST <prefix>/propose   { "text": "…", "kind": "memory", "evidenceHints": [], "readFrom": {} }
 POST <prefix>/revise    { "id": "mem_…", "text": "…" }
@@ -171,7 +172,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `egressOptIn` | `false` | 出境总闸；默认关，未 opt-in 不产生任何出境计划 |
 | `apiToken` | `''` | 配了之后写端点要求浏览器同源或 `Authorization: Bearer …` |
 | `allowPurge` | `false` | 是否开放 `POST /purge`（还要求 body `confirmation:true`） |
-| `pending.autoDiscardStale` | `false` | `true` 时连没有正文的 `propose_stale` 也自动清；默认保留 |
+| `pending.autoDiscardStale` | `false` | 配置默认值；页面「自动清掉 stale 提案」开关写 `settings.json`，优先于此值 |
 | `estimatorModels` | `[]` | 把宿主 tokenizer 口径注册到这些 modelId 上；未知 model 回退并标 `unknown_estimator` |
 | `principalTimelines` | `{}` | 服务侧 principal→timeline 映射（`{ "main": "t1" }`）；跨会话共享只靠它 |
 | `transcript.enabled` | `false` | 原文只读接入总开关 |
@@ -272,5 +273,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 239 例
+- `node --test` — 241 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

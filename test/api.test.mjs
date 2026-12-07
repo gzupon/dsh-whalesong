@@ -663,3 +663,34 @@ test('POST /consult：有 consult 回调才 200；缺 task 400；没回调 501',
   })
   assert.equal(unavailable.res.status, 501)
 })
+
+test('POST /pending/settings：开关读写与 400/409', async () => {
+  const { engine, handler } = setup()
+  engine.setPendingSettings = (input) => input.autoDiscardStale === 'bad'
+    ? { ok: false, reason: 'invalid_setting' }
+    : input.autoDiscardStale === 'locked'
+      ? { ok: false, reason: 'service_locked', holder: { pid: 1 } }
+      : { ok: true, settings: { autoDiscardStale: input.autoDiscardStale, source: 'runtime' } }
+  const ok = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/settings',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ autoDiscardStale: true }),
+  })
+  assert.equal(ok.res.status, 200)
+  assert.equal(ok.body.settings.autoDiscardStale, true)
+  const bad = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/settings',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ autoDiscardStale: 'bad' }),
+  })
+  assert.equal(bad.res.status, 400)
+  const locked = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/settings',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ autoDiscardStale: 'locked' }),
+  })
+  assert.equal(locked.res.status, 409)
+})

@@ -258,7 +258,7 @@ window.__ModuleLoader__.load({
             return Promise.all([
               fetchJson(found.base + '/cards').catch(function () { return { cards: null } }),
               fetchJson(found.base + '/prompt').catch(function () { return null }),
-              fetchJson(found.base + '/pending').catch(function () { return { ok: true, proposals: [], writes: [] } }),
+              fetchJson(found.base + '/pending').catch(function () { return { ok: true, proposals: [], writes: [], settings: { autoDiscardStale: false, source: 'config' } } }),
               fetchJson(found.base + '/usage').catch(function () { return null }),
               fetchJson(found.base + '/subagent/records').catch(function () { return { ok: true, records: [] } }),
             ]).then(function (results) {
@@ -320,6 +320,31 @@ window.__ModuleLoader__.load({
           })
           .catch(function (error) {
             patch({ busy: false, notice: '裁定失败：' + String(error && error.message ? error.message : error) })
+          })
+      }
+
+      function toggleAutoDiscardStale() {
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        var pending = obj(state.pending) || {}
+        var settings = obj(pending.settings) || {}
+        var next = settings.autoDiscardStale !== true
+        patch({ busy: true, notice: '' })
+        fetchJson(base + '/pending/settings', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ autoDiscardStale: next }),
+        })
+          .then(function (result) {
+            patch({
+              busy: false,
+              notice: result && result.ok === false
+                ? '设置没保存：' + str(result.reason, '未知原因')
+                : next ? '已开启：stale 提案会自动清掉' : '已关闭：stale 提案保留',
+            })
+            load()
+          })
+          .catch(function (error) {
+            patch({ busy: false, notice: '设置失败：' + String(error && error.message ? error.message : error) })
           })
       }
 
@@ -827,10 +852,23 @@ window.__ModuleLoader__.load({
         h('span', { className: 'fm-attention-text' }, attentionText),
       )
 
-      var pendingCard = pendingCount === 0 ? null : h(
+      var pendingSettings = obj(pending.settings) || {}
+      var autoDiscardStale = pendingSettings.autoDiscardStale === true
+      var pendingCard = h(
         Card,
         { title: '待裁定', meta: '子代理写入 ' + pendingWrites.length + ' · 摄入提案 ' + pendingProposals.length, wide: true },
         h(Note, null, '批准子代理写入只进 subagent 分区，永不进身份/核心；readFrom 命中注入台账会被 lineage_echo 拒；驳回会落 retracted。'),
+        h('label', { className: 'fm-pending-setting' },
+          h('input', {
+            type: 'checkbox',
+            checked: autoDiscardStale,
+            disabled: state.busy,
+            onChange: function () { toggleAutoDiscardStale() },
+          }),
+          h('span', null, '自动清掉 stale 提案'),
+          h('span', { className: 'fm-pending-hint' }, autoDiscardStale ? '开 · 旧记录不会自动标 stale' : '关 · stale 保留待裁定'),
+        ),
+        pendingCount === 0 ? h(Note, null, '现在没有待裁定。') : null,
         h(
           'div',
           { className: 'fm-pending' },
@@ -1032,6 +1070,9 @@ window.__ModuleLoader__.load({
       '.fm-attention.err{color:var(--dsw-alias-state-error-primary,#b91c1c);border-color:var(--dsw-alias-state-error-primary,#b91c1c)}',
       '.fm-attention-text{color:var(--dsw-alias-label-primary,#1f2328)}',
 '.fm-pending{display:flex;flex-direction:column;gap:8px}',
+'.fm-pending-setting{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280);margin:2px 0 6px}',
+'.fm-pending-setting input{accent-color:var(--dsw-alias-brand-primary,#2563eb);width:14px;height:14px}',
+'.fm-pending-hint{font-size:11px;opacity:.8}',
 '.fm-pending-row{border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}',
 '.fm-pending-head{display:flex;justify-content:space-between;gap:8px;align-items:center}',
 '.fm-pending-id{font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',

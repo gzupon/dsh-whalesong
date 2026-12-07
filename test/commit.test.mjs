@@ -93,3 +93,19 @@ test('proposals：autoDiscardStale=true 才连 propose_stale 一起清', () => {
     assert.equal(engine.listProposals().proposals.length, 0)
   } finally { removeDir(dir) }
 })
+
+test('settings：页面开关优先于配置，invalid 拒绝', () => {
+  const dir = tempDir('commit-settings-')
+  try {
+    appendProposals(dir, [{ state: 'missing', op: 'propose_stale', id: 'mem-old', at, revision: 1 }])
+    const engine = new FishMemory({ stateDir: dir, config: { pending: { autoDiscardStale: false } } })
+    assert.equal(engine.pendingSettings().autoDiscardStale, false)
+    assert.equal(engine.pendingSettings().source, 'config')
+    const on = engine.setPendingSettings({ autoDiscardStale: true })
+    assert.equal(on.ok, true)
+    assert.equal(engine.pendingSettings().autoDiscardStale, true)
+    assert.equal(engine.pendingSettings().source, 'runtime')
+    assert.equal(engine.listProposals().proposals.length, 0)
+    assert.equal(engine.setPendingSettings({ autoDiscardStale: 'yes' }).reason, 'invalid_setting')
+  } finally { removeDir(dir) }
+})
