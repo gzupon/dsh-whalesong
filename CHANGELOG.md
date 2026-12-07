@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.49.0 — 2026-12-06
+
+收口 host 子代理路径：
+
+- host 路径失败轮也落 L3/审计：钉 planId/readFrom，`status=error|aborted`，不记错误正文；此前 catch 直接返回，失败无法追溯。
+- 新增 `subagent.requireAgentPreset`（默认 `true`）：host 路径没配 `agentPreset` 直接 `subagent_unavailable`，避免子代理继承父级全工具；要显式放开才设 `false`。
+- 测试 227 → **228**。
+
 ## 0.48.0 — 2026-12-06
 
 补齐服务协议里剩下的两个洞：

@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=45'
-import { detectEstimator } from './lib/estimator.js?rev=45'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=45'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=45'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=45'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=45'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=45'
+import { FishMemory } from './lib/engine.js?rev=46'
+import { detectEstimator } from './lib/estimator.js?rev=46'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=46'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=46'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=46'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=46'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=46'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -386,6 +386,14 @@ tool({
     if (driver !== DIRECT_DRIVER && driver !== AGENT_DRIVER) {
       const earlyProvider = String(subagentConfig.provider ?? '').trim()
       if (!earlyProvider) return { ok: false, reason: 'subagent_unavailable', detail: 'config.subagent.provider is required' }
+      // §14：host 子代理默认必须锁在受限预设上；不配就是继承父级全工具。
+      if (subagentConfig.requireAgentPreset !== false && !String(subagentConfig.agentPreset ?? '').trim()) {
+        return {
+          ok: false,
+          reason: 'subagent_unavailable',
+          detail: 'config.subagent.agentPreset is required for driver=host (or use driver=agent-loop)',
+        }
+      }
     }
     const engine = engineFor()
     const plan = engine.project({ request: { clientKind: 'subagent' }, taskText: task, model })
@@ -570,6 +578,18 @@ tool({
         structured: result?.structured ?? null,
       }
     } catch (error) {
+      // §19：失败轮也要钉 planId/readFrom；只记状态，不记错误正文。
+      try {
+        engine.recordConsultRound({
+          planId: plan.planId,
+          model: model || null,
+          readFrom,
+          transport: 'subagent',
+          status: controller.signal.aborted ? 'aborted' : 'error',
+        })
+      } catch {
+        /* 转写失败不覆盖宿主错误 */
+      }
       return { ok: false, reason: 'subagent_unavailable', message: String(error?.message ?? error) }
     } finally {
       clearTimeout(timer)

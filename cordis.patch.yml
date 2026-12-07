@@ -62,8 +62,9 @@
           baseUrl: ''
           apiKeyEnv: DASHSCOPE_API_KEY
           maxTokens: 2048
-          # 受限预设：只给读工具 + memory_write 的那套；留空用宿主默认
+          # 受限预设：只给读工具 + memory_write 的那套；host 路径默认必须配
           agentPreset: ''
+          requireAgentPreset: true
           maxDepth: 0
           reasoningEffort: ''
           timeoutMs: 120000

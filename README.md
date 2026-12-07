@@ -184,7 +184,8 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `subagent.apiKeyEnv` | `DASHSCOPE_API_KEY` | 直连 key 的环境变量名；key 不写配置、不进审计 |
 | `subagent.maxTokens` | `2048` | 直连单次输出上限 |
 | `subagent.model` | `''` | 子代理或直连模型 id（以供应商实际为准） |
-| `subagent.agentPreset` | `''` | 受限预设（建议只含读工具 + memory_write）；留空用宿主默认 |
+| `subagent.agentPreset` | `''` | 受限预设（只含读工具 + memory_write）；host 路径默认必填 |
+| `subagent.requireAgentPreset` | `true` | host 路径没配 `agentPreset` 时直接拒绝（避免继承父级全工具）；`false` 才放行 |
 | `subagent.maxDepth` | `0` | 最大委派深度；0 = 不传 |
 | `subagent.reasoningEffort` | `''` | 推理强度；留空不传 |
 | `subagent.timeoutMs` | `120000` | 一次编排的超时 |
@@ -196,7 +197,7 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 
 ## 咨询驱动（可选）
 
-默认 `driver: host`，经宿主子代理。
+默认 `driver: host`，经宿主子代理。host 路径默认要求 `subagent.agentPreset`（没配就拒绝，避免继承父级全工具）；失败轮也会落 L3/审计。
 
 `driver: agent-loop` 用 `ctx.agents.create({ setup })` 起一个真子 Agent：计划注册成 child 的 **systemPrompt section**，工具面收到 `fish_status / fish_recall / memory_recall / memory_write`，`followup` 任务、`whenIdle` 等结果、结束后 `dispose`。保留 DSH 的工具/会话，但绕过 subagent 容量与目录，是一次性咨询，不保留 child 供后续消息。宿主必须有 LLM provider（返回值带 `planChars` / `planRecords`；后者为 0 说明这次出境计划是空的）：
 
@@ -252,5 +253,5 @@ $env:DASHSCOPE_API_KEY = 'sk-...'
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 227 例
+- `node --test` — 228 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

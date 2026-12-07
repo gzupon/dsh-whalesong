@@ -337,3 +337,50 @@ test('whale_consult agent-loop：计划进 systemPrompt，工具面收窄，结�
     removeDir(stateDir)
   }
 })
+
+test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async () => {
+  const fishRoot = makeSource()
+  const stateNoPreset = tempDir('fish-state-nopreset-')
+  const stateFailure = tempDir('fish-state-hostfail-')
+  const parent = { id: 'parent-1' }
+  let activations = 0
+  const services = {
+    agents: { currentInitiator: () => parent },
+    subagents: { startActivation: async () => { activations += 1; throw new Error('boom') } },
+  }
+  try {
+    const noPresetCtx = fakeCtx(services)
+    const noPreset = apply(noPresetCtx, {
+      stateDir: stateNoPreset,
+      fishDir: fishRoot,
+      egressOptIn: true,
+      subagent: { enabled: true, provider: 'local', model: 'm' },
+    })
+    noPresetCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
+    const rejected = await noPresetCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })
+    assert.equal(rejected.reason, 'subagent_unavailable')
+    assert.ok(rejected.detail.includes('agentPreset'))
+    assert.equal(activations, 0)
+    noPreset()
+
+    const failCtx = fakeCtx(services)
+    const fail = apply(failCtx, {
+      stateDir: stateFailure,
+      fishDir: fishRoot,
+      egressOptIn: true,
+      subagent: { enabled: true, provider: 'local', agentPreset: 'whale-consult', model: 'm' },
+    })
+    failCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
+    const failed = await failCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })
+    assert.equal(failed.reason, 'subagent_unavailable')
+    const transcript = readAgentTranscripts(stateFailure)
+    assert.equal(transcript.entries.length, 1)
+    assert.equal(transcript.entries[0].transport, 'subagent')
+    assert.equal(transcript.entries[0].status, 'error')
+    fail()
+  } finally {
+    removeDir(fishRoot)
+    removeDir(stateNoPreset)
+    removeDir(stateFailure)
+  }
+})
