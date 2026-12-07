@@ -61,3 +61,34 @@ test('transcript-ingest：S13 命中标 echoed；不认识的版本整体拒读'
     assert.equal(unsupported.reason, 'transcript_unsupported')
   } finally { removeDir(root); removeDir(state) }
 })
+
+test('transcript-ingest：客户端 cursor 只能向前，不能回退覆盖服务端游标', () => {
+  const root = tempDir('sessions-'); const state = tempDir('state-')
+  try {
+    writeSession(root, 's1', [
+      header,
+      { type: 'user/message', seq: 1, time: T0 + 1000, data: { content: [{ type: 'text', text: '第一句' }] } },
+      { type: 'user/message', seq: 2, time: T0 + 1001, data: { content: [{ type: 'text', text: '第二句' }] } },
+    ])
+    const first = ingestTranscripts({
+      sessionsRoot: root,
+      stateDir: state,
+      cursor: { sessions: { s1: 1 } },
+      now: '2026-12-05T00:00:00Z',
+    })
+    assert.equal(first.ok, true)
+    assert.equal(first.pointers, 1)
+    assert.equal(first.skipped, 1)
+    assert.equal(first.cursor.sessions.s1, 2)
+
+    const second = ingestTranscripts({
+      sessionsRoot: root,
+      stateDir: state,
+      cursor: { sessions: { s1: 0 } },
+      now: '2026-12-05T00:01:00Z',
+    })
+    assert.equal(second.pointers, 0)
+    assert.equal(second.skipped, 2)
+    assert.equal(second.cursor.sessions.s1, 2)
+  } finally { removeDir(root); removeDir(state) }
+})

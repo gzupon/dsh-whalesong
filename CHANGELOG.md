@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.48.0 — 2026-12-06
+
+补齐服务协议里剩下的两个洞：
+
+- `POST /transcript`：一轮子代理转写，只追加 L3 元数据回执（planId 必填），支持 childId/model/tokens/readFrom/writeRefs/transport/endpoint/usage/status；不返回文件路径。
+- `/ingest` 接受 `cursor`：形状 `{ sessions: { <sessionId>: offset } }`（也兼容单条 `{ sessionId, offset }`），作为已读 offset 下限，只能向前推进；服务端游标更高时以服务端为准；返回带新的 `cursor`。非对象 cursor → 400 `bad_cursor`。
+- 测试 224 → **227**。
+
 ## 0.47.0 — 2026-12-06
 
 新增 `driver=agent-loop` direct-driver：

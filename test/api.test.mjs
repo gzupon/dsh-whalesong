@@ -64,6 +64,17 @@ function setup() {
     resolveConflict: (input) => ({ ok: true, ...input }),
     purgeRecord: (input) => ({ ok: true, ...input }),
     ingestSource: (input) => ({ ok: true, ...input }),
+    recordConsultRound: (input) => ({
+      ok: true,
+      entry: {
+        at: '2026-12-06T00:00:00.000Z',
+        sessionId: input.childId ?? 'consult',
+        planId: input.planId,
+        tokens: input.tokens,
+        transport: input.transport,
+        status: input.status,
+      },
+    }),
     promoteToCore: (input) => ({ ok: true, ...input }),
     bridgeSay: (input) => ({ ok: true, pending: { id: 'pending-3' }, input }),
     noteBridgeCapture: (input) => ({ ok: true, ...input }),
@@ -521,4 +532,58 @@ test('GET /subagent/records：已批准的子代理记录列表', async () => {
   assert.equal(result.body.ok, true)
   assert.equal(result.body.records[0].id, 'mem_sub')
   assert.equal(result.body.records[0].verifiedEvidence, 1)
+})
+
+test('POST /transcript：只追加回执；缺 planId 400', async () => {
+  const { handler } = setup()
+  const ok = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/transcript',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({
+      childId: 'child-1',
+      planId: 'sha256:plan-1',
+      model: 'qwen-max',
+      tokens: 12,
+      transport: 'agent-loop',
+      status: 'completed',
+    }),
+  })
+  assert.equal(ok.res.status, 200)
+  assert.equal(ok.body.ok, true)
+  assert.equal(ok.body.planId, 'sha256:plan-1')
+  assert.equal(ok.body.tokens, 12)
+  assert.equal(ok.body.transport, 'agent-loop')
+  assert.equal('file' in ok.body, false)
+
+  const missing = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/transcript',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ childId: 'child-1' }),
+  })
+  assert.equal(missing.res.status, 400)
+  assert.equal(missing.body.error, 'missing-plan-id')
+})
+
+test('POST /ingest：cursor 原样传到引擎；非对象 400', async () => {
+  const { handler } = setup()
+  const cursor = { sessions: { s1: 7 } }
+  const ok = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/ingest',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ source: 'session-transcript', cursor }),
+  })
+  assert.equal(ok.res.status, 200)
+  assert.deepEqual(ok.body.cursor, cursor)
+
+  const bad = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/ingest',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ source: 'session-transcript', cursor: 'not-an-object' }),
+  })
+  assert.equal(bad.res.status, 400)
+  assert.equal(bad.body.error, 'bad_cursor')
 })

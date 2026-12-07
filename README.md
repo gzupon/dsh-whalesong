@@ -121,10 +121,13 @@ POST <prefix>/retract   { "id": "mem_…", "reason": "…" }
 POST <prefix>/resolve   { "winnerId": "mem_…", "loserIds": ["mem_…"], "decision": "supersede|retract" }
 POST <prefix>/purge     { "id": "mem_…" }
 POST <prefix>/promote   { "id": "mem_…", "confirmation": true }
-POST <prefix>/ingest    { "source": "session-transcript" }
+POST <prefix>/ingest    { "source": "session-transcript", "cursor": { "sessions": { "<sessionId>": 123 } } }
+POST <prefix>/transcript { "planId": "sha256:…", "childId": "…", "transport": "agent-loop", "tokens": 2216, "readFrom": {} }
 POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false
 ```
+
+`/ingest` 的 `cursor` 是「已读 offset 下限」，只能向前推进；服务端游标更高时以服务端为准，不会回退重扫。返回里带新的 `cursor.sessions`。`/transcript` 只追加 L3 元数据回执（planId 必填），不写正文。
 
 桥 `/say` 默认关；开启后必须带 `Authorization: Bearer <token>`（或浏览器同源）。guest 内容只落 subagent 分区的 external_untrusted 候选与 `<stateDir>/bridge/say.jsonl` 投递队列，不写 dsh-fish 的 events.jsonl；批准也进不了 core/identity。
 
@@ -249,5 +252,5 @@ $env:DASHSCOPE_API_KEY = 'sk-...'
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
 - `docs/01-记忆投影设计-v4.3.md` — 设计权威（v4.2 为历史版本）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账
-- `node --test` — 224 例
+- `node --test` — 227 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时
