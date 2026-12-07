@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.52.0 — 2026-12-06
+
+M1 服务压测：
+
+- 新增 `scripts/stress-service.mjs`（`npm run stress`）：named pipe 读写混合、并发客户端、延迟分位统计；默认临时 stateDir，跑完清理。
+- 新增 `test/service-stress.test.mjs`：20 次长跑请求、15 次断连重连、12 客户端 × 3 轮并发写、服务重启后同 pipe/stateDir 继续读写。
+- 本机样例（2 秒 / 6 客户端）：451 请求、90 次转写、0 失败、p95 47ms。
+- 测试 232 → **233**。named pipe 客户端建议 `Connection: close` 或对 EPIPE 重试（服务端 HTTP keep-alive 在 pipe 上不保证）。
+
 ## 0.51.0 — 2026-12-06
 
 M1 服务进程骨架 + named pipe：
