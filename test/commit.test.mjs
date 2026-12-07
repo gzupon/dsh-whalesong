@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 
-import { appendLedger, contentHashOf, readLedger, readRecords } from '../lib/ledger.js'
+import { appendLedger, contentHashOf, ledgerPaths, readLedger, readRecords } from '../lib/ledger.js'
 import { appendProposals, applyProposal, listProposals } from '../lib/commit.js'
 import { tempDir, removeDir } from './helpers.mjs'
 
@@ -50,5 +51,30 @@ test('proposals：revise confirm 写 superseded 状态；reject 不入账', () =
     const rejected = applyProposal(dir, listProposals(dir)[0].proposalId, { action: 'reject' })
     assert.equal(rejected.ok, true)
     assert.equal(listProposals(dir).length, 0)
+  } finally { removeDir(dir) }
+})
+
+test('proposals：空 create/未知 op 自动清掉，propose_stale 保留', () => {
+  const dir = tempDir('commit-empty-')
+  try {
+    const added = appendProposals(dir, [
+      { state: 'missing', op: 'propose_stale', id: 'mem-old', at, revision: 1 },
+      { state: 'new', op: 'propose_create', record: { id: 'mem-empty', text: '' } },
+      { state: 'missing', op: 'propose_state', id: 'mem-x' },
+    ])
+    assert.equal(added.added, 1)
+    let pending = listProposals(dir)
+    assert.equal(pending.length, 1)
+    assert.equal(pending[0].op, 'propose_stale')
+
+    // 历史文件里已有坏行：拉列表时清掉并写回。
+    const file = ledgerPaths(dir).pending
+    fs.appendFileSync(file, JSON.stringify({ proposalId: 'sha256:bad', state: 'missing', op: 'propose_state' }) + '\n')
+    pending = listProposals(dir)
+    assert.equal(pending.length, 1)
+    assert.equal(listProposals(dir).length, 1)
+    const lines = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean)
+    assert.equal(lines.length, 1)
+    assert.equal(JSON.parse(lines[0]).op, 'propose_stale')
   } finally { removeDir(dir) }
 })

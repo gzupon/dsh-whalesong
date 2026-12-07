@@ -868,7 +868,10 @@ window.__ModuleLoader__.load({
           }),
           pendingProposals.map(function (row, index) {
             var record = obj(row.record) || {}
-            var text = str(record.text, str(row.text, '（没有正文）'))
+            var isStale = row.op === 'propose_stale'
+            var text = isStale
+              ? '旧记录已从源消失：' + str(row.id, '—')
+              : str(record.text, str(row.text, '（空提案，待清理）'))
             return h(
               'div',
               { className: 'fm-pending-row', key: str(row.proposalId, String(index)) },
@@ -883,13 +886,13 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   disabled: state.busy,
                   onClick: function () { adjudicate('ingest', row.proposalId, 'confirm') },
-                }, '确认入账'),
+                }, isStale ? '确认标 stale' : '确认入账'),
                 h('button', {
                   className: 'fm-btn fm-btn-warn',
                   type: 'button',
                   disabled: state.busy,
                   onClick: function () { adjudicate('ingest', row.proposalId, 'reject') },
-                }, '丢弃'),
+                }, isStale ? '不标 stale' : '丢弃'),
               ),
             )
           }),
