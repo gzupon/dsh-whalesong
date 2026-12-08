@@ -10,7 +10,7 @@ import { recordServedPlan } from '../lib/served-plan.js'
 import { appendLedger } from '../lib/ledger.js'
 import { applyLayerOverheads, budgetPlan, buildFittedPlan, promptText } from '../lib/plan.js'
 import { FishMemory, readPendingWrites } from '../lib/engine.js'
-import { seedSubagentTestMessages } from '../scripts/seed-subagent-test.mjs'
+import { seedSubagentTestMessages } from '../scripts/seed-subagent.mjs'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 const NOW = Date.parse('2026-12-05T00:00:00.000Z')

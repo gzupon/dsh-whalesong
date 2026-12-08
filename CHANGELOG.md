@@ -9,7 +9,7 @@
 
 - 「子代理记录」默认只显示前 3 条（堆叠），可展开全部/收起。
 - 每条加勾选框；支持全选、删除选中（逐条 `/retract`，转 retracted）。
-- 新增 `scripts/seed-subagent-test.mjs`，可灌测试消息；本机已灌 10 条 `测试消息 … seed-…`。
+- 新增 `scripts/seed-subagent.mjs`，可灌测试消息；本机已灌 10 条 `测试消息 … seed-…`。
 - 测试 242 → **243**（seed 辅助）。
 
 ## 0.62.0 — 2026-12-07

@@ -87,7 +87,7 @@ plugin_manager install_bundle  →  <插件目录>
 
 操作只有两个：**刷新**、**建卡 / 重建**（重建会二次确认，往版本链尾追加新版本）。
 有候选待裁定时多出一张「待裁定」卡：子代理写入可以批准进子代理分区或驳回；摄入提案可以确认入账或丢弃。空 create/未知 op 会自动清掉；`propose_stale` 本来就没有正文，默认保留并显示「确认标 stale」。卡片上有「自动清掉 stale 提案」开关，写 `settings.json`，优先于配置里的 `pending.autoDiscardStale`。
-已批准的 subagent 记录在「子代理记录」卡里，可以手动「晋升核心」（服务端仍校验显式确认 + 核验证据），也可以「删除」：确认后调 `/retract`，记录转 retracted、从卡片消失，账本仍可追溯。重建（force）不会把已 retracted 的同 id 记录重新 upsert 回 active。默认只显示前 3 条（堆叠），展开后可勾选/全选批量删除；测试数据可跑 `node scripts/seed-subagent-test.mjs --count 10`。
+已批准的 subagent 记录在「子代理记录」卡里，可以手动「晋升核心」（服务端仍校验显式确认 + 核验证据），也可以「删除」：确认后调 `/retract`，记录转 retracted、从卡片消失，账本仍可追溯。重建（force）不会把已 retracted 的同 id 记录重新 upsert 回 active。默认只显示前 3 条（堆叠），展开后可勾选/全选批量删除；测试数据可跑 `node scripts/seed-subagent.mjs --count 10`。
 「原文回查」卡可以按 sessionId 看最近原文（留空按 timeline 聚合）；需要 `transcript.enabled`。
 页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
 带复制按钮——卡片到底怎么影响说话，看这一段最直接。
