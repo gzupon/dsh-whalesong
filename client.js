@@ -213,7 +213,7 @@ window.__ModuleLoader__.load({
     // =====================================================================
 
     function Page() {
-      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false }
+      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false, selectedSubagent: {}, subagentExpanded: false }
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
@@ -373,6 +373,70 @@ window.__ModuleLoader__.load({
           })
       }
 
+      function subagentIds() {
+        var result = obj(state.subagentRecords) || {}
+        return arr(result.records).map(function (row) { return str(row.id) }).filter(Boolean)
+      }
+
+      function toggleSubagent(id) {
+        setState(function (prev) {
+          var selected = {}
+          var current = obj(prev.selectedSubagent) || {}
+          for (var key in current) selected[key] = current[key]
+          selected[id] = !selected[id]
+          var next = {}
+          for (var key2 in prev) next[key2] = prev[key2]
+          next.selectedSubagent = selected
+          return next
+        })
+      }
+
+      function selectAllSubagent() {
+        setState(function (prev) {
+          var ids = subagentIds()
+          var current = obj(prev.selectedSubagent) || {}
+          var all = ids.length > 0 && ids.every(function (id) { return current[id] === true })
+          var selected = {}
+          if (!all) for (var i = 0; i < ids.length; i += 1) selected[ids[i]] = true
+          var next = {}
+          for (var key in prev) next[key] = prev[key]
+          next.selectedSubagent = selected
+          return next
+        })
+      }
+
+      function deleteSelectedSubagent() {
+        var ids = subagentIds().filter(function (id) {
+          return (obj(state.selectedSubagent) || {})[id] === true
+        })
+        if (ids.length === 0) return
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+          if (!window.confirm('删除选中的 ' + ids.length + ' 条子代理记录？它们会转 retracted，账本留痕。')) return
+        }
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        patch({ busy: true, notice: '' })
+        Promise.all(ids.map(function (id) {
+          return fetchJson(base + '/retract', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id: id, reason: 'user-batch-deleted-subagent-record' }),
+          }).then(function (result) { return result && result.ok !== false }, function () { return false })
+        })).then(function (results) {
+          var failed = results.filter(function (ok) { return !ok }).length
+          setState(function (prev) {
+            var next = {}
+            for (var key in prev) next[key] = prev[key]
+            next.busy = false
+            next.selectedSubagent = {}
+            next.notice = failed
+              ? '批量删除完成，' + failed + ' 条失败'
+              : '已删除 ' + results.length + ' 条（retracted）'
+            return next
+          })
+          load()
+        })
+      }
+
       function promote(id) {
         if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
           if (!window.confirm('晋升核心后它会进核心提示层，确定？')) return
@@ -479,6 +543,11 @@ window.__ModuleLoader__.load({
       var pendingCount = pendingWrites.length + pendingProposals.length
       var usage = obj(state.usage) || {}
       var subagentRows = arr((obj(state.subagentRecords) || {}).records)
+      var selectedSubagent = obj(state.selectedSubagent) || {}
+      var selectedSubagentIds = subagentRows.map(function (row) { return str(row.id) }).filter(function (id) { return selectedSubagent[id] === true })
+      var allSubagentSelected = subagentRows.length > 0 && selectedSubagentIds.length === subagentRows.length
+      var shownSubagentRows = state.subagentExpanded ? subagentRows : subagentRows.slice(0, 3)
+      var stackedCount = subagentRows.length - shownSubagentRows.length
       var transcriptState = obj(status.transcript) || {}
       var transcriptEnabled = transcriptState.enabled === true
 
@@ -964,17 +1033,40 @@ window.__ModuleLoader__.load({
 
       var subagentCard = subagentRows.length === 0 ? null : h(
         Card,
-        { title: '子代理记录', meta: subagentRows.length + ' 条 · 批准后的 active', wide: true },
+        { title: '子代理记录', meta: subagentRows.length + ' 条 · 批准后的 active' + (stackedCount > 0 ? ' · 堆叠 ' + stackedCount : ''), wide: true },
         h(Note, null, '这些记录只在子代理档可见。晋升核心需要证据回指核验通过；identity 永远不能晋升。'),
+        h('div', { className: 'fm-subagent-tools' },
+          h('label', { className: 'fm-check' },
+            h('input', { type: 'checkbox', checked: allSubagentSelected, disabled: state.busy, onChange: selectAllSubagent }),
+            '全选',
+          ),
+          h('button', {
+            className: 'fm-btn fm-btn-warn',
+            type: 'button',
+            disabled: state.busy || selectedSubagentIds.length === 0,
+            onClick: deleteSelectedSubagent,
+          }, '删除选中（' + selectedSubagentIds.length + '）'),
+          subagentRows.length > 3 ? h('button', {
+            className: 'fm-btn',
+            type: 'button',
+            disabled: state.busy,
+            onClick: function () { patch({ subagentExpanded: !state.subagentExpanded }) },
+          }, state.subagentExpanded ? '收起' : '展开全部（' + subagentRows.length + '）') : null,
+        ),
+        stackedCount > 0 ? h('div', { className: 'fm-stack-note' }, '已堆叠 ' + stackedCount + ' 条；展开后可多选批量删除。') : null,
         h(
           'div',
           { className: 'fm-pending' },
-          subagentRows.map(function (row, index) {
+          shownSubagentRows.map(function (row, index) {
             var verified = num(row.verifiedEvidence, 0)
+            var picked = selectedSubagent[str(row.id)] === true
             return h(
               'div',
-              { className: 'fm-pending-row', key: str(row.id, String(index)) },
+              { className: 'fm-pending-row' + (picked ? ' fm-selected' : ''), key: str(row.id, String(index)) },
               h('div', { className: 'fm-pending-head' },
+                h('label', { className: 'fm-check' },
+                  h('input', { type: 'checkbox', checked: picked, disabled: state.busy, onChange: function () { toggleSubagent(row.id) } }),
+                ),
                 h('span', { className: 'fm-tag' }, [str(row.trustTier, 'unknown'), '核验证据 ' + verified, when(row.verifiedAt)].join(' · ')),
                 h('span', { className: 'fm-pending-id' }, str(row.id)),
               ),
@@ -1104,6 +1196,11 @@ window.__ModuleLoader__.load({
 '.fm-pending-setting{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280);margin:2px 0 6px}',
 '.fm-pending-setting input{accent-color:var(--dsw-alias-brand-primary,#2563eb);width:14px;height:14px}',
 '.fm-pending-hint{font-size:11px;opacity:.8}',
+'.fm-subagent-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin:2px 0 6px}',
+'.fm-check{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280)}',
+'.fm-check input{width:14px;height:14px;accent-color:var(--dsw-alias-brand-primary,#2563eb)}',
+'.fm-stack-note{font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280);padding:2px 0 4px}',
+'.fm-pending-row.fm-selected{border-color:var(--dsw-alias-brand-primary,#2563eb);background:rgba(37,99,235,.08)}',
 '.fm-pending-row{border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}',
 '.fm-pending-head{display:flex;justify-content:space-between;gap:8px;align-items:center}',
 '.fm-pending-id{font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',

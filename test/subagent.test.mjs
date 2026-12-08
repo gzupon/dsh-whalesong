@@ -10,6 +10,7 @@ import { recordServedPlan } from '../lib/served-plan.js'
 import { appendLedger } from '../lib/ledger.js'
 import { applyLayerOverheads, budgetPlan, buildFittedPlan, promptText } from '../lib/plan.js'
 import { FishMemory, readPendingWrites } from '../lib/engine.js'
+import { seedSubagentTestMessages } from '../scripts/seed-subagent-test.mjs'
 import { makeSource, removeDir, tempDir } from './helpers.mjs'
 
 const NOW = Date.parse('2026-12-05T00:00:00.000Z')
@@ -353,6 +354,21 @@ test('重建：已 retracted 的子代理记录不会被卡片 upsert 复活', (
     const rebuilt = env.engine.build({ force: true })
     assert.equal(rebuilt.ok, true)
     assert.equal(env.engine.listSubagentRecords().records.some((row) => row.id === record.id), false)
+  } finally {
+    teardown(env)
+  }
+})
+
+test('seed：批量灌子代理测试消息，只进 subagent 分区', () => {
+  const env = setup()
+  try {
+    const before = env.engine.listSubagentRecords().records.length
+    const seeded = seedSubagentTestMessages({ stateDir: env.stateDir, count: 3, prefix: 'seed-test' })
+    assert.equal(seeded.ok, true)
+    assert.equal(seeded.count, 3)
+    const after = env.engine.listSubagentRecords()
+    assert.equal(after.records.length, before + 3)
+    assert.equal(after.records.filter((row) => row.text.startsWith('seed-test')).length, 3)
   } finally {
     teardown(env)
   }
