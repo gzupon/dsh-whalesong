@@ -317,6 +317,9 @@ test('listSubagentRecords：只列 active 的 subagent 记录与其核验证据�
     assert.equal(listed.records.length, 1)
     assert.equal(listed.records[0].text, '子代理记录列表里的一条')
     assert.ok(listed.records[0].verifiedEvidence >= 1)
+    const retracted = env.engine.retractRecord({ id: listed.records[0].id, reason: 'test-delete' })
+    assert.equal(retracted.ok, true)
+    assert.equal(env.engine.listSubagentRecords().records.length, 0)
   } finally {
     teardown(env)
   }

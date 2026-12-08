@@ -348,6 +348,31 @@ window.__ModuleLoader__.load({
           })
       }
 
+      function retractSubagentRecord(id) {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+          if (!window.confirm('删除这条子代理记录？它会转 retracted，从这里消失，但账本仍可追溯。')) return
+        }
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        patch({ busy: true, notice: '' })
+        fetchJson(base + '/retract', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id: id, reason: 'user-deleted-subagent-record' }),
+        })
+          .then(function (result) {
+            patch({
+              busy: false,
+              notice: result && result.ok === false
+                ? '删除没通过：' + str(result.reason, '未知原因')
+                : '已删除：记录转 retracted，不再出现在子代理列表',
+            })
+            load()
+          })
+          .catch(function (error) {
+            patch({ busy: false, notice: '删除失败：' + String(error && error.message ? error.message : error) })
+          })
+      }
+
       function promote(id) {
         if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
           if (!window.confirm('晋升核心后它会进核心提示层，确定？')) return
@@ -961,6 +986,12 @@ window.__ModuleLoader__.load({
                   disabled: state.busy,
                   onClick: function () { promote(row.id) },
                 }, '晋升核心'),
+                h('button', {
+                  className: 'fm-btn fm-btn-warn',
+                  type: 'button',
+                  disabled: state.busy,
+                  onClick: function () { retractSubagentRecord(row.id) },
+                }, '删除'),
               ),
             )
           }),
