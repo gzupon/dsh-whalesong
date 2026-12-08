@@ -324,3 +324,36 @@ test('listSubagentRecords：只列 active 的 subagent 记录与其核验证据�
     teardown(env)
   }
 })
+
+test('重建：已 retracted 的子代理记录不会被卡片 upsert 复活', () => {
+  const env = setup()
+  try {
+    const memory = env.engine.cards.memory.payload
+    const sourceRow = [...(memory.longTerm ?? []), ...(memory.events ?? [])][0]
+    assert.ok(sourceRow && sourceRow.id)
+    const record = {
+      ...sourceRow,
+      kind: sourceRow.kind ?? 'memory',
+      partition: 'subagent',
+      status: 'active',
+      trustTier: 'external_untrusted',
+    }
+    appendLedger(env.stateDir, [{
+      schema: 'whalesong/ledger@1',
+      op: 'upsert',
+      at: new Date(NOW).toISOString(),
+      revision: (Number(env.engine.state?.revision) || 0) + 1,
+      record,
+    }])
+    env.engine.reload()
+    assert.equal(env.engine.listSubagentRecords().records.some((row) => row.id === record.id), true)
+    assert.equal(env.engine.retractRecord({ id: record.id }).ok, true)
+    assert.equal(env.engine.listSubagentRecords().records.some((row) => row.id === record.id), false)
+
+    const rebuilt = env.engine.build({ force: true })
+    assert.equal(rebuilt.ok, true)
+    assert.equal(env.engine.listSubagentRecords().records.some((row) => row.id === record.id), false)
+  } finally {
+    teardown(env)
+  }
+})
