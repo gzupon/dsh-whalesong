@@ -271,8 +271,9 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 ## 文档与测试
 
 - `docs/00-开发文档-总览与目标台账.md` — 总览与变更记录
-- `docs/01-记忆投影设计-v4.4.md` — 设计权威（v4.3 及更早为历史版本）
-- `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54 记 v4.4 收口缺口）
-- ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.4 目标 1.4，三入口出境收口/S14–S18 等缺口见 docs/02 §54，未完成前别按 1.4 宣称。
+- `docs/01-记忆投影设计-v4.4.md` — 设计正文（v4.3 及更早为历史版本）
+- `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补稿（冲突时以此为准；待合并进正文）
+- `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54/§55 记 v4.4/v4.5 收口缺口）
+- ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.4 目标 1.4、v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
 - `node --test` — 243 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

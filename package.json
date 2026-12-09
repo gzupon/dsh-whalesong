@@ -1,6 +1,6 @@
 {
   "name": "dsh-whalesong",
-  "version": "0.64.0",
+  "version": "0.65.0",
   "type": "module",
   "description": "DSH-WHALESONG：读取 dsh-fish（大肥鱼）的数据 → 人设解析 → 记忆卡（长期记忆/遗忘曲线/记忆事件/人格基质）→ 封存 → 人格卡（身份认知/价值体系/认知模式/行为模式）→ 性格卡（性格特征/情绪倾向/交流习惯/决策倾向），一个闭环，四个工具。",
   "keywords": [
