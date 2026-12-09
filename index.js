@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=57'
-import { detectEstimator } from './lib/estimator.js?rev=57'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=57'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=57'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=57'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=57'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=57'
+import { FishMemory } from './lib/engine.js?rev=58'
+import { detectEstimator } from './lib/estimator.js?rev=58'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=58'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=58'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=58'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=58'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=58'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -135,7 +135,7 @@ export function apply(ctx, config = {}) {
 
   // ---------------------------------------------------------------- 工具
 
-  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_resolve', 'memory_review', 'memory_transcript_ingest', 'whale_consult'])
+  const CURRENT_TOOLS = Object.freeze(['fish_build', 'fish_recall', 'fish_status', 'fish_verify', 'memory_recall', 'memory_write', 'memory_confirm', 'memory_resolve', 'memory_review', 'memory_transcript_ingest', 'memory_transcript_sessions', 'memory_transcript_tail', 'memory_handoff', 'whale_consult'])
 
   // ctx.effect(fn) 会立刻执行 fn，把返回的清理函数挂到当前 fiber 上；卸载时才会真跑。
   function holdEffect(disposer) {
@@ -362,6 +362,92 @@ tool({
   execute: () => engineFor().ingestTranscripts(),
 })
 
+tool({
+  name: 'memory_transcript_sessions',
+  description: 'List DSH sessions visible in the current timeline (metadata only; no text, no paths, no cwd). Host tool only: not available to subagents or MCP. timeline=null returns only the current session.',
+  parameters: {
+    type: 'object',
+    properties: {
+      timeline: { type: 'string', description: 'Optional timeline override; defaults to the current request timeline.' },
+      limit: { type: 'integer', description: 'Max sessions, 1-100. Defaults to 20.' },
+    },
+    required: [],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => {
+    const request = currentRequest()
+    if (request.clientKind !== 'local') return { ok: false, reason: 'transcript_egress_forbidden' }
+    return engineFor().transcriptSessions({
+      timeline: args?.timeline ?? null,
+      currentSessionId: request.conversation,
+      limit: args?.limit ?? 20,
+      request,
+    })
+  },
+})
+
+tool({
+  name: 'memory_transcript_tail',
+  description: 'Read a bounded tail of DSH session text in the current timeline (host tool only; never MCP, never subagents). Defaults exclude the current session, use the current timeline, and double-cap count/chars. Not for egress.',
+  parameters: {
+    type: 'object',
+    properties: {
+      sessionId: { type: 'string' },
+      timeline: { type: 'string' },
+      since: { type: 'string' },
+      until: { type: 'string' },
+      limit: { type: 'integer' },
+      maxChars: { type: 'integer' },
+      includeEcho: { type: 'boolean' },
+      includeAssistant: { type: 'boolean' },
+      speaker: { type: 'string' },
+    },
+    required: [],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => {
+    const request = currentRequest()
+    if (request.clientKind !== 'local') return { ok: false, reason: 'transcript_egress_forbidden' }
+    return engineFor().tailTranscript({
+      sessionId: args?.sessionId ?? null,
+      timeline: args?.timeline ?? null,
+      excludeSessionId: request.conversation,
+      request,
+      limit: args?.limit ?? 20,
+      maxChars: args?.maxChars ?? 4000,
+      includeEcho: args?.includeEcho === true,
+      includeAssistant: args?.includeAssistant !== false,
+      since: args?.since ?? null,
+      until: args?.until ?? null,
+      speaker: args?.speaker ?? null,
+    })
+  },
+})
+
+tool({
+  name: 'memory_handoff',
+  description: 'Write one short handoff note (<=400 estimated tokens) for the current timeline so another session can pick up. Not raw transcript, not subagent, never identity, egress denied. Host tool only; not MCP, not for subagents.',
+  parameters: {
+    type: 'object',
+    properties: {
+      text: { type: 'string', description: 'Summary to carry across sessions; <=400 estimated tokens.' },
+      timeline: { type: 'string', description: 'Optional timeline override; defaults to the current request timeline.' },
+    },
+    required: ['text'],
+  },
+  output: { schema: { type: 'object' }, render: (_args, value) => json(value) },
+  execute: (args) => {
+    const request = currentRequest()
+    if (request.clientKind !== 'local') return { ok: false, reason: 'transcript_egress_forbidden' }
+    return engineFor().writeHandoff({
+      text: String(args?.text ?? ''),
+      timeline: args?.timeline ?? null,
+      request,
+      keepDays: config.handoff?.keepDays ?? 30,
+    })
+  },
+})
+
 const consultDefinition = {
   name: 'whale_consult',
   description: 'Subagent consultation (v4.3 §14). Disabled unless config.subagent.enabled and config.egressOptIn are both true. Freezes an egress PromptPlan for the task and runs one consultation round. driver=host starts one host subagent through ctx.subagents.startActivation; driver=agent-loop creates a real child Agent via ctx.agents.create and puts the plan in its systemPrompt (tool face restricted to fish_status/fish_recall/memory_recall/memory_write); driver=openai-http calls a configured OpenAI-compatible /chat/completions directly (plan as system message, no tools). Every round records the L3 raw transcript and token usage; memory_write stays dry-run for candidates adjudicated later.',
@@ -379,6 +465,17 @@ const consultDefinition = {
     if (subagentConfig.enabled !== true) return { ok: false, reason: 'subagent_disabled' }
     if (config.egressOptIn !== true) return { ok: false, reason: 'egress_disabled' }
     const driver = String(subagentConfig.driver ?? 'agent-loop')
+    const policy = String(subagentConfig.replyPolicy ?? 'draft')
+    const replyPolicy = ['draft', 'relay', 'silent'].includes(policy) ? policy : 'draft'
+    const failOpen = subagentConfig.failOpen !== false
+    const maxRelayChars = numberIn(subagentConfig.maxRelayChars, 1, 20000, 4000)
+    const consultId = 'consult-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    const consultMeta = { consultId, replyPolicy, failOpen, maxRelayChars }
+    const outputMeta = (output = '') => ({
+      ...consultMeta,
+      relayAllowed: replyPolicy === 'relay' && String(output ?? '').length <= maxRelayChars,
+      relayOversized: replyPolicy === 'relay' && String(output ?? '').length > maxRelayChars,
+    })
     const task = String(args?.task ?? '').trim()
     if (!task) return { ok: false, reason: 'empty_task' }
     const model = String(args?.model ?? subagentConfig.model ?? '').trim()
@@ -398,13 +495,17 @@ const consultDefinition = {
     const engine = engineFor()
     const plan = engine.project({ request: { clientKind: 'subagent' }, taskText: task, model })
     if (!plan.ok) {
-      return { ok: false, reason: plan.reasonCodes?.[0] ?? 'plan_stale', planId: plan.planId ?? null }
+      return { ok: false, reason: plan.reasonCodes?.[0] ?? 'plan_stale', planId: plan.planId ?? null, ...consultMeta }
     }
     const recordIds = [...new Set((plan.plan?.layers ?? []).flatMap((layer) => layer.selectedIds ?? [])
       .map((id) => String(id).replace(/^(identity|relevant|event|index|subagent):/, '')))]
     const readFrom = { planId: plan.planId, revision: plan.plan?.storeRevision ?? null, recordIds }
     const planChars = String(plan.text ?? '').length
     const planRecords = recordIds.length
+    if (String(plan.text ?? '').trim() === '' && String(subagentConfig.emptyPlanPolicy ?? 'fail') !== 'allow') {
+      return { ok: false, reason: 'egress_disabled', detail: 'plan_empty', ...consultMeta }
+    }
+    const visible = (value) => replyPolicy === 'silent' ? null : value
 
     // direct-driver：真子 Agent，计划进 systemPrompt，工具面收窄；自己负责 dispose。
     if (driver === AGENT_DRIVER) {
@@ -430,7 +531,7 @@ const consultDefinition = {
       if (result.ok === true) {
         engine.recordConsultRound({
           childId: result.childId,
-          planId: plan.planId,
+          consultId, planId: plan.planId,
           model,
           tokens: result.usage?.totalTokens ?? null,
           readFrom,
@@ -442,30 +543,32 @@ const consultDefinition = {
           ok: true,
           mode: AGENT_DRIVER,
           childId: result.childId,
+          ...consultMeta,
           planId: plan.planId,
           planChars,
           planRecords,
           model,
           stopReason: result.stopReason,
-          output: result.output,
+          output: visible(result.output),
           usage: result.usage,
+          ...outputMeta(result.output),
         }
       }
       engine.recordConsultRound({
-        planId: plan.planId,
+        consultId, planId: plan.planId,
         model,
         readFrom,
         transport: AGENT_DRIVER,
         status: result.reason,
       })
-      return { ok: false, reason: result.reason, ...(result.detail ? { detail: result.detail } : {}) }
+      return { ok: false, reason: result.reason, ...consultMeta, ...(result.detail ? { detail: result.detail } : {}) }
     }
 
     // 2026-12-06 起可选直连 OpenAI-compatible 端点；默认关，仍受 egressOptIn 闸门。
     if (driver === DIRECT_DRIVER) {
       const endpoint = directLlmConfig(subagentConfig, { model })
       if (endpoint.ok !== true) {
-        return { ok: false, reason: endpoint.reason, ...(endpoint.detail ? { detail: endpoint.detail } : {}) }
+        return { ok: false, reason: endpoint.reason, ...consultMeta, ...(endpoint.detail ? { detail: endpoint.detail } : {}) }
       }
       const call = await callDirectChat({
         endpoint,
@@ -476,7 +579,7 @@ const consultDefinition = {
       })
       if (call.ok === true) {
         engine.recordConsultRound({
-          planId: plan.planId,
+          consultId, planId: plan.planId,
           model: call.model,
           tokens: call.usage?.totalTokens ?? null,
           readFrom,
@@ -488,17 +591,19 @@ const consultDefinition = {
         return {
           ok: true,
           mode: DIRECT_DRIVER,
+          ...consultMeta,
           planId: plan.planId,
           planChars,
           planRecords,
           model: call.model,
           transport: DIRECT_DRIVER,
-          output: call.output,
+          output: visible(call.output),
           usage: call.usage,
+          ...outputMeta(call.output),
         }
       }
       engine.recordConsultRound({
-        planId: plan.planId,
+        consultId, planId: plan.planId,
         model: endpoint.model,
         readFrom,
         transport: DIRECT_DRIVER,
@@ -508,6 +613,7 @@ const consultDefinition = {
       return {
         ok: false,
         reason: call.reason,
+        ...consultMeta,
         ...(call.status == null ? {} : { status: call.status }),
         ...(call.detail ? { detail: call.detail } : {}),
       }
@@ -561,7 +667,7 @@ const consultDefinition = {
         .join('\n')
       engine.recordConsultRound({
         childId: activation?.childId ?? null,
-        planId: plan.planId,
+        consultId, planId: plan.planId,
         model: model || null,
         readFrom,
         transport: 'subagent',
@@ -570,18 +676,20 @@ const consultDefinition = {
       return {
         ok: true,
         childId: activation?.childId ?? null,
+        ...consultMeta,
         planId: plan.planId,
         planChars,
         planRecords,
         stopReason: result?.stopReason ?? null,
-        output,
+        output: visible(output),
         structured: result?.structured ?? null,
+        ...outputMeta(output),
       }
     } catch (error) {
       // §19：失败轮也要钉 planId/readFrom；只记状态，不记错误正文。
       try {
         engine.recordConsultRound({
-          planId: plan.planId,
+          consultId, planId: plan.planId,
           model: model || null,
           readFrom,
           transport: 'subagent',
@@ -590,7 +698,7 @@ const consultDefinition = {
       } catch {
         /* 转写失败不覆盖宿主错误 */
       }
-      return { ok: false, reason: 'subagent_unavailable', message: String(error?.message ?? error) }
+      return { ok: false, reason: 'subagent_unavailable', ...consultMeta, message: String(error?.message ?? error) }
     } finally {
       clearTimeout(timer)
     }

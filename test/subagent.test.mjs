@@ -7,7 +7,7 @@ import { evidenceRowOf, tierOfFishRecord, verifyEvidenceHints } from '../lib/evi
 import { lineageVerdict } from '../lib/lineage.js'
 import { agentTranscriptPath, agentTranscriptStatus, appendAgentTranscript, readAgentTranscripts } from '../lib/agent-transcript.js'
 import { recordServedPlan } from '../lib/served-plan.js'
-import { appendLedger } from '../lib/ledger.js'
+import { appendLedger, readRecords } from '../lib/ledger.js'
 import { applyLayerOverheads, budgetPlan, buildFittedPlan, promptText } from '../lib/plan.js'
 import { FishMemory, readPendingWrites } from '../lib/engine.js'
 import { seedSubagentTestMessages } from '../scripts/seed-subagent.mjs'
@@ -372,4 +372,40 @@ test('seed：批量灌子代理测试消息，只进 subagent 分区', () => {
   } finally {
     teardown(env)
   }
+})
+
+test('v4.5 S20：handoff 只进 timeline、400 token 帽、同 timeline 只留一条 active', () => {
+  const env = setup()
+  try {
+    const first = env.engine.writeHandoff({
+      text: '上一段聊到岸和鲸歌，接着聊。',
+      timeline: 't1',
+      request: { clientKind: 'local', conversation: 's1' },
+      keepDays: 30,
+    })
+    assert.equal(first.ok, true)
+    assert.equal(first.record.kind, 'memory')
+    assert.equal(first.record.partition, 'core')
+    assert.equal(first.record.scope.timeline, 't1')
+    assert.equal(first.record.egress.allow, false)
+    assert.equal(first.record.trustTier, 'model_generated')
+    assert.equal(first.record.origin.artifactKind, 'handoff')
+
+    const second = env.engine.writeHandoff({
+      text: '第二版交接。',
+      timeline: 't1',
+      request: { clientKind: 'local', conversation: 's1' },
+    })
+    assert.equal(second.ok, true)
+    assert.deepEqual(second.superseded, [first.record.id])
+    const records = readRecords(env.stateDir).records
+    assert.equal(records.filter((row) => row.identityKey === first.record.identityKey && row.status === 'active').length, 1)
+    assert.equal(records.some((row) => row.id === first.record.id && row.status === 'active'), false)
+    assert.equal(records.filter((row) => row.identityKey === first.record.identityKey && row.status === 'active').length, 1)
+
+    const oversized = env.engine.writeHandoff({ text: 'x'.repeat(2000), timeline: 't1', request: { clientKind: 'local', conversation: 's1' } })
+    assert.equal(oversized.reason, 'handoff_oversized')
+    const noTimeline = env.engine.writeHandoff({ text: '没有 timeline', request: { clientKind: 'local', conversation: 's1' } })
+    assert.equal(noTimeline.reason, 'handoff_scope_required')
+  } finally { teardown(env) }
 })

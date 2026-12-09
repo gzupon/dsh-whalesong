@@ -52,6 +52,11 @@
           keepDays: 30
           includeAssistant: true
           limitSessions: 50
+          # v4.5：这些会话 id 不进入共享原文索引（child/MCP/bridge 兜底）
+          excludeSessions: []
+        # v4.5 S20：交接笔记保留天数
+        handoff:
+          keepDays: 30
         # 子代理编排（whale_consult）：provider 由宿主/供应商决定，留空即禁用
         subagent:
           enabled: false
@@ -61,6 +66,11 @@
           # agent-loop 的 LLM provider（宿主已注册）
           llmProvider: ''
           model: ''
+          # v4.5 S21：draft=只出草稿；relay=可原样转发；silent=只留 L3/audit
+          replyPolicy: draft
+          emptyPlanPolicy: fail
+          failOpen: true
+          maxRelayChars: 4000
           # 直连：baseUrl 只收 https（回环 http 例外）；key 只从环境变量读
           baseUrl: ''
           apiKeyEnv: DASHSCOPE_API_KEY

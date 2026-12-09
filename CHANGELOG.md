@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.66.0 — 2026-12-08
+
+v4.5 P0-c～P0-f（可落地部分）：
+
+- P0-d：`memory_transcript_sessions` / `memory_transcript_tail` 宿主工具、`GET /transcript/sessions`、build/tail 前增量摄入；tail 默认当前 timeline、排除当前会话；`timeline_unset` 口径。
+- P0-e：`memory_handoff` + `writeHandoff`；timeline 必填、≤400 estimated token、同 timeline 单 active、`model_generated`、默认不出境。
+- P0-f 部分：`consultId`、`replyPolicy`、`failOpen`、`maxRelayChars` 进回执/L3/audit；`silent` 工具层置空 output；`emptyPlanPolicy=fail` 拦空计划。
+- 仍未实现：真实 relay 会话归属、S14/S15 收口、S22/S23、tail 环、taskOrigin。测试 243 → **247**；协议仍 1.3。
+
 ## 0.65.0 — 2026-12-08
 
 接入 v4.5 增补稿（文档接入，不含功能实现）：

@@ -20,7 +20,7 @@ function fakeCtx(services = {}) {
   }
 }
 
-test('apply：注册十一个工具 + 一个提示段', () => {
+test('apply：注册十四个工具 + 一个提示段', () => {
   const fishRoot = makeSource()
   const stateDir = tempDir('fish-state-')
   try {
@@ -33,10 +33,13 @@ test('apply：注册十一个工具 + 一个提示段', () => {
       'fish_status',
       'fish_verify',
       'memory_confirm',
+      'memory_handoff',
       'memory_recall',
       'memory_resolve',
       'memory_review',
       'memory_transcript_ingest',
+      'memory_transcript_sessions',
+      'memory_transcript_tail',
       'memory_write',
       'whale_consult',
     ])
@@ -187,7 +190,7 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
       stateDir,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max', emptyPlanPolicy: 'allow' },
     })
     const tool = (name) => ctx.toolsList().find((row) => row.name === name)
     assert.equal(tool('fish_build').execute({}).ok, true)
@@ -242,6 +245,7 @@ test('whale_consult direct：system=计划、user=任务，key 只从环境读',
         model: 'qwen-max',
         apiKeyEnv: 'DST_TEST_QWEN_KEY',
         maxTokens: 256,
+        emptyPlanPolicy: 'allow',
       },
     })
     const tool = (name) => ctx.toolsList().find((row) => row.name === name)
@@ -251,6 +255,8 @@ test('whale_consult direct：system=计划、user=任务，key 只从环境读',
     assert.equal(result.mode, 'openai-http')
     assert.equal(result.output, '直连回答')
     assert.equal(typeof result.planChars, 'number')
+    assert.equal(result.replyPolicy, 'draft')
+    assert.match(result.consultId, /^consult-/)
     assert.equal(result.usage.totalTokens, 15)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].url, 'https://example.com/v1/chat/completions')
@@ -313,7 +319,7 @@ test('whale_consult agent-loop：计划进 systemPrompt，工具面收窄，结�
       stateDir,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, driver: 'agent-loop', llmProvider: 'mock', model: 'qwen-max', timeoutMs: 30000 },
+      subagent: { enabled: true, driver: 'agent-loop', llmProvider: 'mock', model: 'qwen-max', timeoutMs: 30000, emptyPlanPolicy: 'allow' },
     })
     const tool = (name) => ctx.toolsList().find((row) => row.name === name)
     assert.equal(tool('fish_build').execute({}).ok, true)
@@ -354,7 +360,7 @@ test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async (
       stateDir: stateNoPreset,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'm' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'm', emptyPlanPolicy: 'allow' },
     })
     noPresetCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
     const rejected = await noPresetCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })
@@ -368,7 +374,7 @@ test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async (
       stateDir: stateFailure,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'whale-consult', model: 'm' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'whale-consult', model: 'm', emptyPlanPolicy: 'allow' },
     })
     failCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
     const failed = await failCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })

@@ -694,3 +694,21 @@ test('POST /pending/settings：开关读写与 400/409', async () => {
   })
   assert.equal(locked.res.status, 409)
 })
+
+test('GET /transcript/sessions：会话发现只走引擎元数据', async () => {
+  const { engine, handler } = setup()
+  let seen = null
+  engine.transcriptSessions = (input) => {
+    seen = input
+    return { ok: true, sessions: [{ sessionId: 's1', messages: 2 }], truncated: false }
+  }
+  const result = await run(handler, {
+    method: 'GET',
+    url: '/whalesong/api/transcript/sessions?timeline=t1&limit=5',
+    headers: { host: 'h' },
+  })
+  assert.equal(result.res.status, 200)
+  assert.equal(result.body.sessions.length, 1)
+  assert.equal(seen.timeline, 't1')
+  assert.equal(seen.limit, '5')
+})

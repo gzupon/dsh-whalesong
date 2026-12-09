@@ -77,6 +77,9 @@ plugin_manager install_bundle  →  <插件目录>
 | `memory_resolve` | 写 | 冲突裁定：赢家留 active、输家 superseded/retracted |
 | `memory_review` | 写 | 生命周期复核：按证据复核期标 stale，不删记录 |
 | `memory_transcript_ingest` | 读 | 原文字段指针化摄入；默认关 |
+| `memory_transcript_sessions` | 读 | 当前 timeline 的会话发现；只回元数据，不进 MCP/子代理 |
+| `memory_transcript_tail` | 读 | 当前 timeline 的原文按需回查；默认排除当前会话，双帽；不进 MCP/子代理 |
+| `memory_handoff` | 写 | 交接笔记；timeline 必填、≤400 token、不进 identity、默认不出境 |
 | `whale_consult` | 写 | 一轮咨询：宿主子代理（默认）或 OpenAI-compatible 直连；下发出境投影计划、回收产出、落 L3/usage；默认关 |
 
 ## 页面
@@ -126,10 +129,11 @@ POST <prefix>/ingest    { "source": "session-transcript", "cursor": { "sessions"
 POST <prefix>/consult   { "task": "…", "model": "qwen-max" }   # 仅宿主插件；M1 pipe 501
 POST <prefix>/transcript { "planId": "sha256:…", "childId": "…", "transport": "agent-loop", "tokens": 2216, "readFrom": {} }
 POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
+GET  <prefix>/transcript/sessions?timeline=…&limit=20
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false&speaker=owner
 ```
 
-`/ingest` 的 `cursor` 是「已读 offset 下限」，只能向前推进；服务端游标更高时以服务端为准，不会回退重扫。返回里带新的 `cursor.sessions`。`/transcript` 只追加 L3 元数据回执（planId 必填），不写正文。`/transcript/tail` 的 `speaker` 只匹配索引里实际存在的说话人（当前是 `owner`/`model`）；群聊/外客 speaker 字段不在本地 DSH 日志里，暂时过滤不到。
+`/ingest` 的 `cursor` 是「已读 offset 下限」，只能向前推进；服务端游标更高时以服务端为准，不会回退重扫。返回里带新的 `cursor.sessions`。`/transcript/sessions` 只返回当前 timeline 的会话元数据；timeline 为 null 时只列当前会话。`/transcript/tail` 默认按当前 timeline、排除当前会话，双帽截断；`speaker` 只匹配索引里实际存在的说话人（当前是 `owner`/`model`）；群聊/外客 speaker 字段不在本地 DSH 日志里，暂时过滤不到。
 
 写入侧 conversation 由宿主会话提供：`/propose` 自报一个与宿主不一致的 `conversation` 会返回 403 `unauthorized_scope`；HTTP 客户端没有宿主会话，所以不要带 `conversation`（要会话级写入请走宿主工具）。commit 阶段意外异常返回 500 `commit_failed`，不伪装成业务拒绝。
 
@@ -180,9 +184,15 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `transcript.keepDays` | `30` | 指针索引保留天数（最小 7） |
 | `transcript.includeAssistant` | `true` | 摄入 assistant 原文；只回查，永不作证 |
 | `transcript.cacheText` | `false` | 开启才在 `<stateDir>/transcripts/<sessionId>.body.jsonl` 落正文副本；清理=删这些文件并关掉开关 |
+| `transcript.excludeSessions` | `[]` | 这些会话 id 不进入共享原文索引（child/MCP/bridge 兜底） |
+| `handoff.keepDays` | `30` | 交接笔记有效期；到期 eligible 按 expired 过滤 |
 | `sessionTimelines` | `{}` | 按会话覆盖 timeline：`{ "<sessionId>": "t1" }` |
 | `subagent.enabled` | `false` | `whale_consult` 总开关 |
 | `subagent.driver` | `agent-loop` | `agent-loop` = 自建真 Agent（计划进 systemPrompt）；`host` = 经宿主子代理；`openai-http` = 直连 `/chat/completions` |
+| `subagent.replyPolicy` | `draft` | `draft` / `relay` / `silent`；工具层只回执策略与 `relayAllowed`，会话归属仍由主代理 |
+| `subagent.emptyPlanPolicy` | `fail` | 出境计划为空时默认 `egress_denied + plan_empty`；`allow` 是显式临时代码径 |
+| `subagent.failOpen` | `true` | consult 失败时主代理可独立作答；工具回执带 `failOpen` |
+| `subagent.maxRelayChars` | `4000` | relay 允许的最大字符数；超出只标 `relayOversized`，不静默截断 |
 | `subagent.provider` | `''` | 宿主路径的 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
 | `subagent.llmProvider` | `''` | `agent-loop` 的 LLM provider id（宿主已注册，如 `deepseek-account`） |
 | `subagent.baseUrl` | `''` | 直连 base URL（https；回环 http 也收）；自动补 `/chat/completions` |
@@ -275,5 +285,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补稿（冲突时以此为准；待合并进正文）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54/§55 记 v4.4/v4.5 收口缺口）
 - ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.4 目标 1.4、v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
-- `node --test` — 243 例
+- `node --test` — 247 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时
