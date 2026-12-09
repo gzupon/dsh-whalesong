@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.71.0 — 2026-12-08
+
+S14 统一判定点：
+
+- `lib/egress.js` 新增 `assertEgressPayload`：denied 记录指纹 → `task_contains_denied_record`；tail 指纹 → `task_contains_transcript_excerpt`；`user_turn` 放行。
+- 引擎 `deniedEgressFingerprints` 从账本重算被拒记录；`assertConsultTask` 汇总 denied + tail。
+- `whale_consult` 在 `agent_composed` 时调用；协议仍 1.3。测试 250 → **251**。
+
 ## 0.70.0 — 2026-12-08
 
 S15 页面 + S14 tail 指纹：

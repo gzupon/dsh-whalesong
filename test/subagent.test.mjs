@@ -422,6 +422,15 @@ test('v4.5 S15：记录级 egress 授权可开可关，conversation_private 拒�
     assert.equal(on.egress.allow, true)
     const off = env.engine.setRecordEgress({ id, allow: false, actor: 'owner' })
     assert.equal(off.egress.allow, false)
+    const denied = env.engine.deniedEgressFingerprints({ request: { clientKind: 'local' } })
+    assert.ok(denied.fingerprints.some((row) => row.id === id))
+    const blocked = env.engine.assertConsultTask({
+      task: '请复述需要授权的记录',
+      taskOrigin: 'agent_composed',
+      request: { clientKind: 'local' },
+    })
+    assert.equal(blocked.ok, false)
+    assert.equal(blocked.detail, 'task_contains_denied_record')
     const missing = env.engine.setRecordEgress({ id: 'mem_missing', allow: true })
     assert.equal(missing.reason, 'not_found')
     const privateWrite = env.engine.writeCandidate({

@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=61'
-import { detectEstimator } from './lib/estimator.js?rev=61'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=61'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=61'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=61'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=61'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=61'
+import { FishMemory } from './lib/engine.js?rev=62'
+import { detectEstimator } from './lib/estimator.js?rev=62'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=62'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=62'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=62'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=62'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=62'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -506,9 +506,13 @@ const consultDefinition = {
       }
     }
     const engine = engineFor()
-    if (taskOrigin === 'agent_composed' && typeof engine.checkTaskAgainstTailRing === 'function') {
-      const tailCheck = engine.checkTaskAgainstTailRing({ task, request: currentRequest() })
-      if (tailCheck.ok === false) return { ...tailCheck, ...consultMeta }
+    if (taskOrigin === 'agent_composed') {
+      const check = typeof engine.assertConsultTask === 'function'
+        ? engine.assertConsultTask({ task, taskOrigin, request: currentRequest() })
+        : (typeof engine.checkTaskAgainstTailRing === 'function'
+          ? engine.checkTaskAgainstTailRing({ task, request: currentRequest() })
+          : { ok: true })
+      if (check.ok === false) return { ...check, ...consultMeta }
     }
     const plan = engine.project({ request: { clientKind: 'subagent' }, taskText: task, model })
     if (!plan.ok) {

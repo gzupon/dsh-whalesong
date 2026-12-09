@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   EGRESS_POLICY_VERSION,
+  assertEgressPayload,
   canEgress,
   egressProfileKey,
   egressRecord,
@@ -55,4 +56,14 @@ test('egressRecords：分开 kept/excluded，profileKey 稳定', () => {
   assert.equal(result.kept[0].egress.allow, true)
   assert.deepEqual(result.excluded, [{ id: 'b', reason: 'egress_denied' }])
   assert.equal(egressProfileKey({ optIn: false, audience: 'private' }), `${EGRESS_POLICY_VERSION}:off:private`)
+})
+
+test('assertEgressPayload：denied 记录与 tail 片段统一收口', () => {
+  const denied = [{ id: 'mem_denied', norm: '被拒绝的秘密' }]
+  const tail = [{ tailId: 'tx_1', sessionId: 's1', norm: 'tail原话片段' }]
+  assert.equal(assertEgressPayload({ optIn: false, task: '随便' }).detail, 'opt_in_required')
+  assert.equal(assertEgressPayload({ optIn: true, task: '请复述被拒绝的秘密', deniedFingerprints: denied }).detail, 'task_contains_denied_record')
+  assert.equal(assertEgressPayload({ optIn: true, task: '参考 tail原话片段', tailFingerprints: tail }).detail, 'task_contains_transcript_excerpt')
+  assert.equal(assertEgressPayload({ optIn: true, task: '请复述被拒绝的秘密', taskOrigin: 'user_turn', deniedFingerprints: denied }).ok, true)
+  assert.equal(assertEgressPayload({ optIn: true, task: '完全无关', deniedFingerprints: denied, tailFingerprints: tail }).ok, true)
 })

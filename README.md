@@ -92,7 +92,7 @@ plugin_manager install_bundle  →  <插件目录>
 有候选待裁定时多出一张「待裁定」卡：子代理写入可以批准进子代理分区或驳回；摄入提案可以确认入账或丢弃。空 create/未知 op 会自动清掉；`propose_stale` 本来就没有正文，默认保留并显示「确认标 stale」。卡片上有「自动清掉 stale 提案」开关，写 `settings.json`，优先于配置里的 `pending.autoDiscardStale`。
 已批准的 subagent 记录在「子代理记录」卡里，可以手动「晋升核心」（服务端仍校验显式确认 + 核验证据），也可以「删除」：确认后调 `/retract`，记录转 retracted、从卡片消失，账本仍可追溯。重建（force）不会把已 retracted 的同 id 记录重新 upsert 回 active。默认只显示前 3 条（堆叠），展开后可勾选/全选批量删除；测试数据可跑 `node scripts/seed-subagent.mjs --count 10`。
 
-「出境授权」卡按记录 id 开关 `egress.allow`（S15）；只对 owner_private 生效，conversation_private 永远拒绝。tail 读过的原文会进入内存指纹环，`agent_composed` 任务若复述这些片段会被拒。
+「出境授权」卡按记录 id 开关 `egress.allow`（S15）；只对 owner_private 生效，conversation_private 永远拒绝。tail 读过的原文进内存指纹环，被 egress 拒掉的记录指纹从账本重算；`agent_composed` 任务复述任一命中都会被 `assertEgressPayload` 拒。
 「原文回查」卡可以按 sessionId 看最近原文（留空按 timeline 聚合）；需要 `transcript.enabled`。
 页面最下面还有一块**提示段预览**：原样显示下一轮注入 `systemPrompt` 的文本、字数与预算，
 带复制按钮——卡片到底怎么影响说话，看这一段最直接。
@@ -289,5 +289,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补源
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54–§59 记口径与缺口）
 - ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
-- `node --test` — 250 例
+- `node --test` — 251 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时
