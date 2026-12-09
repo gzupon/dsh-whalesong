@@ -420,6 +420,13 @@ test('v4.5 S15：记录级 egress 授权可开可关，conversation_private 拒�
     const on = env.engine.setRecordEgress({ id, allow: true, actor: 'owner' })
     assert.equal(on.ok, true)
     assert.equal(on.egress.allow, true)
+    const allowed = env.engine.deniedEgressFingerprints({ request: { clientKind: 'local' } })
+    assert.equal(allowed.fingerprints.some((row) => row.id === id), false)
+    assert.equal(env.engine.assertConsultTask({
+      task: '请复述需要授权的记录',
+      taskOrigin: 'agent_composed',
+      request: { clientKind: 'local' },
+    }).ok, true)
     const off = env.engine.setRecordEgress({ id, allow: false, actor: 'owner' })
     assert.equal(off.egress.allow, false)
     const denied = env.engine.deniedEgressFingerprints({ request: { clientKind: 'local' } })

@@ -90,5 +90,11 @@ test('v4.5 S14：agent_composed 任务复述 tail 原文被拒', () => {
     assert.equal(hit.ok, false)
     assert.equal(hit.detail, 'task_contains_transcript_excerpt')
     assert.equal(engine.checkTaskAgainstTailRing({ task: '完全无关的问题', request }).ok, true)
+    assert.equal(engine.assertConsultTask({ task: '请参考：' + excerpt, taskOrigin: 'user_turn', request }).ok, true)
+    assert.equal(engine.assertConsultTask({
+      task: '请参考：' + excerpt,
+      taskOrigin: 'agent_composed',
+      request: { clientKind: 'local', conversation: 's3', timeline: 't1' },
+    }).ok, true)
   } finally { removeDir(root); removeDir(state) }
 })

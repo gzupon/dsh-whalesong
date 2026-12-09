@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.71.1 — 2026-12-08
+
+S14 指纹边界修复：
+
+- tail 指纹先按 `scopeKey` 过滤，别的会话/timeline 不误杀。
+- `deniedEgressFingerprints` 改用 `profile:subagent` 的 eligibilityFilter，覆盖 core + subagent 分区。
+- 测试仍 251；新增断言覆盖 allow 后放行、跨 scope 放行、user_turn 放行。
+
 ## 0.71.0 — 2026-12-08
 
 S14 统一判定点：
