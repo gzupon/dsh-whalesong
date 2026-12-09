@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.67.0 — 2026-12-08
+
+P0-f taskOrigin 守卫：
+
+- `whale_consult` / `/consult` 增加 `taskOrigin`；`user_turn` 由当前会话最近 user 文本取值，拒绝调用方自传 task。
+- `emptyPlanPolicy=allow` 仅允许 `agent_composed`；`user_turn` 空计划仍 `egress_denied + plan_empty`。
+- 回执/L3/audit 带 `consultId`/`replyPolicy`/`taskOrigin`；真实 deniedFingerprints 与 tail 指纹收口仍未实现。
+- 测试仍 247；协议仍 1.3。
+
 ## 0.66.0 — 2026-12-08
 
 v4.5 P0-c～P0-f（可落地部分）：

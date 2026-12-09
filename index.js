@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=58'
-import { detectEstimator } from './lib/estimator.js?rev=58'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=58'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=58'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=58'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=58'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=58'
+import { FishMemory } from './lib/engine.js?rev=59'
+import { detectEstimator } from './lib/estimator.js?rev=59'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=59'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=59'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=59'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=59'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=59'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -106,12 +106,19 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  const currentSession = () => {
+    try {
+      const agent = ctx.get?.('agents')?.currentInitiator?.()
+      return agent ? (ctx.get?.('sessions')?.get?.(agent.id) ?? null) : null
+    } catch {
+      return null
+    }
+  }
+
   // 工具调用与注入走同一套 R：conversation 是当前会话，timeline 由配置决定。
   const currentRequest = () => {
     try {
-      const agent = ctx.get?.('agents')?.currentInitiator?.()
-      const session = agent ? ctx.get?.('sessions')?.get?.(agent.id) : null
-      return requestFromSession({ session, config })
+      return requestFromSession({ session: currentSession(), config })
     } catch {
       return resolveRequest({ request: {}, config })
     }
@@ -455,6 +462,7 @@ const consultDefinition = {
     type: 'object',
     properties: {
       task: { type: 'string', description: 'What the subagent should do. Required.' },
+      taskOrigin: { type: 'string', enum: ['user_turn', 'agent_composed'], description: 'Default agent_composed; user_turn derives the latest user message from the current session.' },
       model: { type: 'string', description: 'Override model id; defaults to config.subagent.model.' },
     },
     required: ['task'],
@@ -470,13 +478,18 @@ const consultDefinition = {
     const failOpen = subagentConfig.failOpen !== false
     const maxRelayChars = numberIn(subagentConfig.maxRelayChars, 1, 20000, 4000)
     const consultId = 'consult-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
-    const consultMeta = { consultId, replyPolicy, failOpen, maxRelayChars }
+    const taskOrigin = String(args?.taskOrigin ?? 'agent_composed') === 'user_turn' ? 'user_turn' : 'agent_composed'
+    const consultMeta = { consultId, replyPolicy, failOpen, maxRelayChars, taskOrigin }
     const outputMeta = (output = '') => ({
       ...consultMeta,
       relayAllowed: replyPolicy === 'relay' && String(output ?? '').length <= maxRelayChars,
       relayOversized: replyPolicy === 'relay' && String(output ?? '').length > maxRelayChars,
     })
-    const task = String(args?.task ?? '').trim()
+    let task = String(args?.task ?? '').trim()
+    if (taskOrigin === 'user_turn') {
+      task = String(latestUserText(currentSession()) ?? '').trim()
+      if (!task) return { ok: false, reason: 'egress_denied', detail: 'task_origin_empty', ...consultMeta }
+    }
     if (!task) return { ok: false, reason: 'empty_task' }
     const model = String(args?.model ?? subagentConfig.model ?? '').trim()
     // 宿主路径的 provider 是前置条件，先于建计划判；直连与 direct-driver 不需要 provider。
@@ -502,7 +515,7 @@ const consultDefinition = {
     const readFrom = { planId: plan.planId, revision: plan.plan?.storeRevision ?? null, recordIds }
     const planChars = String(plan.text ?? '').length
     const planRecords = recordIds.length
-    if (String(plan.text ?? '').trim() === '' && String(subagentConfig.emptyPlanPolicy ?? 'fail') !== 'allow') {
+    if (String(plan.text ?? '').trim() === '' && (String(subagentConfig.emptyPlanPolicy ?? 'fail') !== 'allow' || taskOrigin === 'user_turn')) {
       return { ok: false, reason: 'egress_disabled', detail: 'plan_empty', ...consultMeta }
     }
     const visible = (value) => replyPolicy === 'silent' ? null : value

@@ -68,6 +68,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         task: { type: 'string' },
+        taskOrigin: { type: 'string', enum: ['user_turn', 'agent_composed'] },
         model: { type: 'string' },
       },
       required: ['task'],
