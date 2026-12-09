@@ -74,3 +74,21 @@ test('v4.5 S19：tail 默认排除当前会话；timeline 缺失报 timeline_uns
     assert.equal(missing.detail, 'timeline_unset')
   } finally { removeDir(root); removeDir(state) }
 })
+
+test('v4.5 S14：agent_composed 任务复述 tail 原文被拒', () => {
+  const root = tempDir('sessions-'); const state = tempDir('state-')
+  try {
+    writeSession(root, 's1', ['需要防回流的原文片段'])
+    writeSession(root, 's2', ['当前会话'])
+    ingestTranscripts({ sessionsRoot: root, stateDir: state, timelineId: 't1', sessionTimelines: { s1: 't1', s2: 't1' } })
+    const engine = new FishMemory({ stateDir: state, config: { principalTimelines: { main: 't1' }, transcript: { enabled: true, sessionsRoot: root } } })
+    const request = { clientKind: 'local', conversation: 's2', timeline: 't1' }
+    const tailed = engine.tailTranscript({ request, limit: 10, maxChars: 1000 })
+    const excerpt = tailed.messages.find((row) => row.text.includes('需要防回流'))?.text
+    assert.ok(excerpt)
+    const hit = engine.checkTaskAgainstTailRing({ task: '请参考：' + excerpt, request })
+    assert.equal(hit.ok, false)
+    assert.equal(hit.detail, 'task_contains_transcript_excerpt')
+    assert.equal(engine.checkTaskAgainstTailRing({ task: '完全无关的问题', request }).ok, true)
+  } finally { removeDir(root); removeDir(state) }
+})

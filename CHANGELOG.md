@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.70.0 — 2026-12-08
+
+S15 页面 + S14 tail 指纹：
+
+- 页面新增「出境授权」卡，按记录 id 开关 `egress.allow`，走 `PATCH /records/{id}/egress`。
+- tail 返回的原文进内存 ring（K=8/scope+session）；`agent_composed` 任务复述命中 → `egress_denied + task_contains_transcript_excerpt`。
+- `user_turn` 不做该检查；deniedFingerprints 全量收口仍未做。测试 249 → **250**；协议仍 1.3。
+
 ## 0.69.0 — 2026-12-08
 
 P0-c 文档收口：

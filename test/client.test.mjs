@@ -37,6 +37,8 @@ test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes('subagentExpanded'))
   assert.ok(source.includes('删除选中'))
   assert.ok(source.includes('已堆叠'))
+  assert.ok(source.includes('出境授权'))
+  assert.ok(source.includes('/egress'))
   assert.ok(source.includes("'/pending/settings'"))
   assert.ok(source.includes('autoDiscardStale'))
   assert.ok(source.includes('fm-pending-setting'))

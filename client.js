@@ -213,7 +213,7 @@ window.__ModuleLoader__.load({
     // =====================================================================
 
     function Page() {
-      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false, selectedSubagent: {}, subagentExpanded: false }
+      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false, selectedSubagent: {}, subagentExpanded: false, egressId: '', egressAllow: false, egressReason: '', egressResult: null }
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
@@ -435,6 +435,34 @@ window.__ModuleLoader__.load({
           })
           load()
         })
+      }
+
+      function saveEgress() {
+        var id = String(state.egressId ?? '').trim()
+        if (!id) {
+          patch({ notice: '先填记录 id' })
+          return
+        }
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        patch({ busy: true, notice: '', egressResult: null })
+        fetchJson(base + '/records/' + encodeURIComponent(id) + '/egress', {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ allow: state.egressAllow === true, reason: String(state.egressReason ?? '').trim() || (state.egressAllow ? 'owner_authorized' : 'owner_revoked') }),
+        })
+          .then(function (result) {
+            patch({
+              busy: false,
+              egressResult: result,
+              notice: result && result.ok === false
+                ? '授权没保存：' + str(result.reason, '未知原因')
+                : '已保存：' + id + ' → ' + (state.egressAllow ? '允许出境' : '拒绝出境'),
+            })
+            load()
+          })
+          .catch(function (error) {
+            patch({ busy: false, notice: '授权失败：' + String(error && error.message ? error.message : error) })
+          })
       }
 
       function promote(id) {
@@ -1090,6 +1118,42 @@ window.__ModuleLoader__.load({
         ),
       )
 
+      var egressCard = h(
+        Card,
+        { title: '出境授权', meta: 'S15 · 记录级', wide: true },
+        h(Note, null, '按记录 id 开关 egress.allow。只对 owner_private 生效；conversation_private 永远拒绝。'),
+        h('div', { className: 'fm-egress-form' },
+          h('input', {
+            className: 'fm-input',
+            type: 'text',
+            placeholder: '记录 id，如 mem_…',
+            value: state.egressId,
+            onChange: function (event) { patch({ egressId: String(event && event.target ? event.target.value : '') }) },
+          }),
+          h('input', {
+            className: 'fm-input fm-egress-reason',
+            type: 'text',
+            placeholder: '原因（可选）',
+            value: state.egressReason,
+            onChange: function (event) { patch({ egressReason: String(event && event.target ? event.target.value : '') }) },
+          }),
+          h('label', { className: 'fm-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: state.egressAllow === true,
+              onChange: function (event) { patch({ egressAllow: Boolean(event && event.target && event.target.checked) }) },
+            }),
+            '允许出境',
+          ),
+          h('button', {
+            className: 'fm-btn fm-btn-main',
+            type: 'button',
+            disabled: state.busy,
+            onClick: saveEgress,
+          }, '保存授权'),
+        ),
+      )
+
       var layers = obj(status.layers)
       var layerLine = function (label, value) {
         return h('div', { className: 'fm-layer' }, h('span', { className: 'fm-layer-name' }, label), h('span', { className: 'fm-layer-value' }, value))
@@ -1148,12 +1212,13 @@ window.__ModuleLoader__.load({
       )
 
       var content = initialized
-        ? h('div', { className: 'fm-body' }, attention, pendingCard, subagentCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, transcriptCard, advanced)
+        ? h('div', { className: 'fm-body' }, attention, pendingCard, subagentCard, egressCard, layerCard, weightCard, memoryCardView, personaCardView, characterCardView, promptCard, transcriptCard, advanced)
         : h(
             'div',
             { className: 'fm-body' },
             attention,
             pendingCard,
+            egressCard,
             h(
               Card,
               { title: '还没建卡', meta: '一次建三张', wide: true },
@@ -1197,6 +1262,8 @@ window.__ModuleLoader__.load({
 '.fm-pending-setting input{accent-color:var(--dsw-alias-brand-primary,#2563eb);width:14px;height:14px}',
 '.fm-pending-hint{font-size:11px;opacity:.8}',
 '.fm-subagent-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin:2px 0 6px}',
+'.fm-egress-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}',
+'.fm-egress-reason{max-width:180px}',
 '.fm-check{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280)}',
 '.fm-check input{width:14px;height:14px;accent-color:var(--dsw-alias-brand-primary,#2563eb)}',
 '.fm-stack-note{font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280);padding:2px 0 4px}',
