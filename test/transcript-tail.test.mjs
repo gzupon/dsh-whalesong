@@ -96,5 +96,7 @@ test('v4.5 S14：agent_composed 任务复述 tail 原文被拒', () => {
       taskOrigin: 'agent_composed',
       request: { clientKind: 'local', conversation: 's3', timeline: 't1' },
     }).ok, true)
+    const restarted = new FishMemory({ stateDir: state, config: { principalTimelines: { main: 't1' }, transcript: { enabled: true, sessionsRoot: root } } })
+    assert.equal(restarted.checkTaskAgainstTailRing({ task: '请参考：' + excerpt, request }).ok, false)
   } finally { removeDir(root); removeDir(state) }
 })
