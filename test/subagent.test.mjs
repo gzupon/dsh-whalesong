@@ -409,3 +409,29 @@ test('v4.5 S20：handoff 只进 timeline、400 token 帽、同 timeline 只留�
     assert.equal(noTimeline.reason, 'handoff_scope_required')
   } finally { teardown(env) }
 })
+
+test('v4.5 S15：记录级 egress 授权可开可关，conversation_private 拒绝', () => {
+  const env = setup()
+  try {
+    const write = env.engine.writeCandidate({ text: '需要授权的记录', request: { clientKind: 'subagent' }, apply: true })
+    const pendingId = write.pending?.id
+    const confirmed = env.engine.confirmWriteProposal(pendingId)
+    const id = confirmed.record.id
+    const on = env.engine.setRecordEgress({ id, allow: true, actor: 'owner' })
+    assert.equal(on.ok, true)
+    assert.equal(on.egress.allow, true)
+    const off = env.engine.setRecordEgress({ id, allow: false, actor: 'owner' })
+    assert.equal(off.egress.allow, false)
+    const missing = env.engine.setRecordEgress({ id: 'mem_missing', allow: true })
+    assert.equal(missing.reason, 'not_found')
+    const privateWrite = env.engine.writeCandidate({
+      text: '会话私密记录',
+      sharePolicy: 'conversation_private',
+      request: { clientKind: 'local', conversation: 's1' },
+      apply: true,
+    })
+    const privateConfirmed = env.engine.confirmWriteProposal(privateWrite.pending.id)
+    const privateEgress = env.engine.setRecordEgress({ id: privateConfirmed.record.id, allow: true })
+    assert.equal(privateEgress.reason, 'invalid_egress_scope')
+  } finally { teardown(env) }
+})

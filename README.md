@@ -125,6 +125,7 @@ POST <prefix>/retract   { "id": "mem_…", "reason": "…" }
 POST <prefix>/resolve   { "winnerId": "mem_…", "loserIds": ["mem_…"], "decision": "supersede|retract" }
 POST <prefix>/purge     { "id": "mem_…" }
 POST <prefix>/promote   { "id": "mem_…", "confirmation": true }
+PATCH <prefix>/records/<id>/egress { "allow": true, "reason": "owner" }   # S15 记录级出境授权
 POST <prefix>/ingest    { "source": "session-transcript", "cursor": { "sessions": { "<sessionId>": 123 } } }
 POST <prefix>/consult   { "task": "…", "model": "qwen-max" }   # 仅宿主插件；M1 pipe 501
 POST <prefix>/transcript { "planId": "sha256:…", "childId": "…", "transport": "agent-loop", "tokens": 2216, "readFrom": {} }
@@ -285,5 +286,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补稿（冲突时以此为准；待合并进正文）
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54/§55 记 v4.4/v4.5 收口缺口）
 - ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.4 目标 1.4、v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
-- `node --test` — 247 例
+- `node --test` — 249 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

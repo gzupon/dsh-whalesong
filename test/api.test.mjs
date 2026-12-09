@@ -712,3 +712,21 @@ test('GET /transcript/sessions：会话发现只走引擎元数据', async () =>
   assert.equal(seen.timeline, 't1')
   assert.equal(seen.limit, '5')
 })
+
+test('PATCH /records/{id}/egress：记录级授权入口', async () => {
+  const { engine, handler } = setup()
+  let seen = null
+  engine.setRecordEgress = (input) => {
+    seen = input
+    return { ok: true, id: input.id, egress: { allow: input.allow } }
+  }
+  const result = await run(handler, {
+    method: 'PATCH',
+    url: '/whalesong/api/records/mem_1/egress',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ allow: true, reason: 'owner' }),
+  })
+  assert.equal(result.res.status, 200)
+  assert.equal(seen.id, 'mem_1')
+  assert.equal(seen.allow, true)
+})
