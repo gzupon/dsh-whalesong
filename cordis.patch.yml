@@ -71,6 +71,11 @@
           emptyPlanPolicy: fail
           failOpen: true
           maxRelayChars: 4000
+          # v4.5 S14：任务来源会话白名单；空数组=本地 owner 私聊默认放行
+          allowedConversations: []
+          maxTaskChars: 8000
+          # host 路径数据面不可包装；显式 ack 才放行
+          hostToolScopeAck: false
           # 直连：baseUrl 只收 https（回环 http 例外）；key 只从环境变量读
           baseUrl: ''
           apiKeyEnv: DASHSCOPE_API_KEY

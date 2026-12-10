@@ -196,6 +196,9 @@ GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=f
 | `subagent.emptyPlanPolicy` | `fail` | 出境计划为空时默认 `egress_denied + plan_empty`；`allow` 是显式临时代码径 |
 | `subagent.failOpen` | `true` | consult 失败时主代理可独立作答；工具回执带 `failOpen` |
 | `subagent.maxRelayChars` | `4000` | relay 允许的最大字符数；超出只标 `relayOversized`，不静默截断 |
+| `subagent.allowedConversations` | `[]` | 任务来源会话白名单；空数组=本地 owner 私聊默认放行；`'*'` 放行全部 |
+| `subagent.maxTaskChars` | `8000` | 任务字符帽；超帽 `task_too_large`，不静默截断 |
+| `subagent.hostToolScopeAck` | `false` | host 路径不可包装工具面；未显式 ack 返回 `host_tool_scope_unverified` |
 | `subagent.provider` | `''` | 宿主路径的 provider 名；留空时 `whale_consult` 返回 `subagent_unavailable` |
 | `subagent.llmProvider` | `''` | `agent-loop` 的 LLM provider id（宿主已注册，如 `deepseek-account`） |
 | `subagent.baseUrl` | `''` | 直连 base URL（https；回环 http 也收）；自动补 `/chat/completions` |
@@ -289,5 +292,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补源
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54–§59 记口径与缺口）
 - ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
-- `node --test` — 256 例
+- `node --test` — 257 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

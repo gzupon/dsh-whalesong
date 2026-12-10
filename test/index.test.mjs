@@ -190,7 +190,7 @@ test('whale_consult：默认关；开了还要 provider 与出境 opt-in；成�
       stateDir,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max', emptyPlanPolicy: 'allow' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', model: 'qwen-max', agentPreset: 'whale-consult', maxDepth: 1, reasoningEffort: 'max', emptyPlanPolicy: 'allow', hostToolScopeAck: true },
     })
     const tool = (name) => ctx.toolsList().find((row) => row.name === name)
     assert.equal(tool('fish_build').execute({}).ok, true)
@@ -379,7 +379,7 @@ test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async (
       stateDir: stateFailure,
       fishDir: fishRoot,
       egressOptIn: true,
-      subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'whale-consult', model: 'm', emptyPlanPolicy: 'allow' },
+      subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'whale-consult', model: 'm', emptyPlanPolicy: 'allow', hostToolScopeAck: true },
     })
     failCtx.toolsList().find((row) => row.name === 'fish_build').execute({})
     const failed = await failCtx.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'x' })
@@ -393,5 +393,38 @@ test('whale_consult host：缺 agentPreset 拒绝；失败轮也落 L3', async (
     removeDir(fishRoot)
     removeDir(stateNoPreset)
     removeDir(stateFailure)
+  }
+})
+
+test('S14：任务帽、会话白名单、host ack 在建设计划前就拒', async () => {
+  const fishRoot = makeSource()
+  const stateDir = tempDir('fish-state-s14-')
+  const parent = { id: 'parent-1' }
+  const services = { agents: { currentInitiator: () => parent } }
+  const ctx = fakeCtx(services)
+  const dispose = apply(ctx, {
+    stateDir,
+    fishDir: fishRoot,
+    egressOptIn: true,
+    subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'x', model: 'm', maxTaskChars: 3, allowedConversations: ['other'], hostToolScopeAck: false },
+  })
+  try {
+    const tool = (name) => ctx.toolsList().find((row) => row.name === name)
+    assert.equal((await tool('whale_consult').execute({ task: 'abcd' })).reason, 'task_too_large')
+    assert.equal((await tool('whale_consult').execute({ task: 'ok' })).reason, 'consult_scope_private')
+    dispose()
+    const ctx2 = fakeCtx(services)
+    const dispose2 = apply(ctx2, {
+      stateDir,
+      fishDir: fishRoot,
+      egressOptIn: true,
+      subagent: { enabled: true, driver: 'host', provider: 'local', agentPreset: 'x', model: 'm', hostToolScopeAck: false },
+    })
+    try {
+      assert.equal((await ctx2.toolsList().find((row) => row.name === 'whale_consult').execute({ task: 'ok' })).reason, 'host_tool_scope_unverified')
+    } finally { dispose2() }
+  } finally {
+    removeDir(fishRoot)
+    removeDir(stateDir)
   }
 })

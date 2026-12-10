@@ -3,6 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.74.0 — 2026-12-10
+
+S14 会话白名单/任务帽：
+
+- `conversationAllowed`：显式名单含 `*` 全放行；名单非空只放名单；空名单本地 owner 私聊默认放行，群聊/外部拒。
+- `whale_consult` 前置检查 `maxTaskChars`（超帽 `task_too_large`）、`allowedConversations`（`consult_scope_private`）、host `hostToolScopeAck`（`host_tool_scope_unverified`）。
+- 配置模板/README 补三个键；测试 256 → **257**；协议仍 1.3。
+
 ## 0.73.0 — 2026-12-10
 
 S18 child 数据面：

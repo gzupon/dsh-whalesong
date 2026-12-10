@@ -6,13 +6,14 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=67'
-import { detectEstimator } from './lib/estimator.js?rev=67'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=67'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=67'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=67'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=67'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=67'
+import { FishMemory } from './lib/engine.js?rev=68'
+import { detectEstimator } from './lib/estimator.js?rev=68'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=68'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=68'
+import { conversationAllowed } from './lib/egress.js?rev=68'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=68'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=68'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=68'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -491,6 +492,12 @@ const consultDefinition = {
       if (!task) return { ok: false, reason: 'egress_denied', detail: 'task_origin_empty', ...consultMeta }
     }
     if (!task) return { ok: false, reason: 'empty_task' }
+    const maxTaskChars = numberIn(subagentConfig.maxTaskChars, 1, 200000, 8000)
+    if (task.length > maxTaskChars) return { ok: false, reason: 'task_too_large', chars: task.length, maxTaskChars, ...consultMeta }
+    const consultRequest = currentRequest()
+    if (!conversationAllowed({ request: consultRequest, allowedConversations: subagentConfig.allowedConversations })) {
+      return { ok: false, reason: 'consult_scope_private', ...consultMeta }
+    }
     const model = String(args?.model ?? subagentConfig.model ?? '').trim()
     // 宿主路径的 provider 是前置条件，先于建计划判；直连与 direct-driver 不需要 provider。
     if (driver !== DIRECT_DRIVER && driver !== AGENT_DRIVER) {
@@ -503,6 +510,9 @@ const consultDefinition = {
           reason: 'subagent_unavailable',
           detail: 'config.subagent.agentPreset is required for driver=host (or use driver=agent-loop)',
         }
+      }
+      if (subagentConfig.hostToolScopeAck !== true) {
+        return { ok: false, reason: 'host_tool_scope_unverified', ...consultMeta }
       }
     }
     const engine = engineFor()
