@@ -452,3 +452,31 @@ test('v4.5 S15：记录级 egress 授权可开可关，conversation_private 拒�
     assert.equal(privateEgress.reason, 'invalid_egress_scope')
   } finally { teardown(env) }
 })
+
+test('v4.5 S18：child 回读走 egress 视图，status 白名单，写入强制 subagent', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const write = env.engine.writeCandidate({ text: 'child 数据面测试记录', request: { clientKind: 'local' }, apply: true })
+    const confirmed = env.engine.confirmWriteProposal(write.pending.id)
+    const id = confirmed.record.id
+    const denied = env.engine.childRecallById(id, { clientKind: 'local' })
+    assert.equal(denied.reason, 'not_found')
+    env.engine.setRecordEgress({ id, allow: true, actor: 'owner' })
+    const allowed = env.engine.childRecallById(id, { clientKind: 'local' })
+    assert.equal(allowed.ok, true)
+    const status = env.engine.childStatus()
+    assert.equal(status.ok, true)
+    assert.equal('eligibility' in status, false)
+    assert.equal('pending' in status, false)
+    assert.equal('subagent' in status, false)
+    const childWrite = env.engine.childWrite({
+      text: 'child 子代理候选',
+      request: { clientKind: 'local' },
+      readFrom: { planId: 'sha256:test', revision: 1, recordIds: ['mem_x'] },
+    })
+    assert.equal(childWrite.ok, true)
+    assert.equal(childWrite.record.partition, 'subagent')
+    assert.equal(childWrite.record.readFrom.planId, 'sha256:test')
+  } finally { teardown(env) }
+})

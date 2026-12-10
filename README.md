@@ -289,5 +289,5 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补源
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54–§59 记口径与缺口）
 - ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
-- `node --test` — 255 例
+- `node --test` — 256 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

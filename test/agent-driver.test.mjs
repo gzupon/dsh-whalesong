@@ -6,6 +6,13 @@ import { AGENT_DRIVER_ALLOWED_TOOLS, runAgentLoopConsult } from '../lib/agent-dr
 function fakeRuntime({ section = null, restriction = null, message = null, idle = true, events = null } = {}) {
   let disposed = 0
   let cancelled = null
+  const registered = []
+  const engine = {
+    childRecall: () => ({ ok: true, hits: [] }),
+    childRecallById: () => ({ ok: false, reason: 'not_found' }),
+    childStatus: () => ({ ok: true }),
+    childWrite: () => ({ ok: true }),
+  }
   const agent = {
     id: 'child-1',
     followup(input) { message = input },
@@ -26,14 +33,17 @@ function fakeRuntime({ section = null, restriction = null, message = null, idle 
         create: async (options) => {
           options.setup({
             systemPrompt: { section: (def) => { section = def } },
-            tools: { restrict: (def) => { restriction = def } },
+            tools: {
+              register: (def) => { registered.push(def) },
+              restrict: (def) => { restriction = def },
+            },
           }, agent)
           return { agent, dispose: async () => { disposed += 1 } }
         },
       }
     },
   }
-  return { ctx, agent, state: () => ({ section, restriction, message, disposed, cancelled }) }
+  return { ctx, agent, engine, state: () => ({ section, restriction, message, disposed, cancelled, registered }) }
 }
 
 test('agent-driver：setup 注册 systemPrompt、restrict 工具面；followup + whenIdle 取结果', async () => {
@@ -46,6 +56,9 @@ test('agent-driver：setup 注册 systemPrompt、restrict 工具面；followup +
     provider: 'mock',
     model: 'qwen-max',
     reasoningEffort: 'max',
+    engine: runtime.engine,
+    request: { clientKind: 'local' },
+    readFrom: { planId: 'sha256:test', revision: 1, recordIds: [] },
   })
   assert.equal(result.ok, true)
   assert.equal(result.childId.length > 0, true)
@@ -58,6 +71,7 @@ test('agent-driver：setup 注册 systemPrompt、restrict 工具面；followup +
   assert.equal(state.section.interpolate, false)
   assert.equal(state.section.text, '这是计划正文')
   assert.deepEqual(state.restriction.allow, [...AGENT_DRIVER_ALLOWED_TOOLS])
+  assert.deepEqual(state.registered.map((row) => row.name).sort(), ['fish_recall', 'fish_status', 'memory_recall', 'memory_write'])
   assert.equal(state.message.role, 'user')
   assert.equal(state.message.content[0].text, '这是任务')
   assert.equal(state.disposed, 1)

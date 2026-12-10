@@ -289,6 +289,7 @@ test('whale_consult agent-loop：计划进 systemPrompt，工具面收窄，结�
   const section = { current: null }
   const restriction = { current: null }
   const message = { current: null }
+  const registered = []
   const parent = { id: 'parent-1', session: { header: { delegationDepth: 0 } } }
   const child = {
     id: 'child-1',
@@ -308,7 +309,10 @@ test('whale_consult agent-loop：计划进 systemPrompt，工具面收窄，结�
     create: async (options) => {
       options.setup({
         systemPrompt: { section: (def) => { section.current = def } },
-        tools: { restrict: (def) => { restriction.current = def } },
+        tools: {
+          register: (definition) => { registered.push(definition) },
+          restrict: (def) => { restriction.current = def },
+        },
       }, child)
       return { agent: child, dispose: async () => { disposed += 1 } }
     },
@@ -332,6 +336,7 @@ test('whale_consult agent-loop：计划进 systemPrompt，工具面收窄，结�
     assert.equal(result.usage.totalTokens, 13)
     assert.equal(section.current.name, 'whale.consult.plan')
     assert.ok(restriction.current.allow.includes('memory_write'))
+    assert.deepEqual(registered.map((row) => row.name).sort(), ['fish_recall', 'fish_status', 'memory_recall', 'memory_write'])
     assert.equal(message.current.content[0].text, '看计划')
     assert.equal(disposed, 1)
     const transcript = readAgentTranscripts(stateDir)

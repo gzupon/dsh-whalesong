@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=66'
-import { detectEstimator } from './lib/estimator.js?rev=66'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=66'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=66'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=66'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=66'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=66'
+import { FishMemory } from './lib/engine.js?rev=67'
+import { detectEstimator } from './lib/estimator.js?rev=67'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=67'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=67'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=67'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=67'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=67'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -548,6 +548,9 @@ const consultDefinition = {
         reasoningEffort: String(subagentConfig.reasoningEffort ?? ''),
         cwd: String(subagentConfig.cwd ?? ''),
         timeoutMs: numberIn(subagentConfig.timeoutMs, 5000, 600000, 120000),
+        engine,
+        request: currentRequest(),
+        readFrom,
       })
       if (result.ok === true) {
         engine.recordConsultRound({

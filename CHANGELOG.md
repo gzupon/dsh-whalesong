@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.73.0 — 2026-12-10
+
+S18 child 数据面：
+
+- `agent-driver` setup 先注册 fish_status/fish_recall/memory_recall/memory_write 同名包装，再 restrict；注册失败 `child_tool_shadow_unsupported`，不退化为裸 restrict。
+- childRecall/childRecallById 走 egress 视图，被拒记录丢弃并计 `leakBlocked`；越权/被拒统一 not_found。
+- childStatus 白名单投影；childWrite 强制 subagent 分区、model_inference、继承 readFrom，仍 dry-run。
+- 测试 255 → **256**；协议仍 1.3。
+
 ## 0.72.2 — 2026-12-10
 
 旧 consult child 识别：
