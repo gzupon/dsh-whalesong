@@ -5,6 +5,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 
 import { ingestTranscripts, readSessionEvents } from '../lib/transcript-ingest.js'
+import { appendConsultRecord } from '../lib/consult-registry.js'
 import { injectedRanges } from '../lib/transcript.js'
 import { tempDir, removeDir } from './helpers.mjs'
 
@@ -90,5 +91,59 @@ test('transcript-ingest：客户端 cursor 只能向前，不能回退覆盖服�
     assert.equal(second.pointers, 0)
     assert.equal(second.skipped, 2)
     assert.equal(second.cursor.sessions.s1, 2)
+  } finally { removeDir(root); removeDir(state) }
+})
+
+test('transcript-ingest：按 source.kind 过滤宿主注入，微信消息记 guest', () => {
+  const root = tempDir('sessions-'); const state = tempDir('state-')
+  try {
+    writeSession(root, 's4', [
+      header,
+      {
+        type: 'user/message', seq: 1, time: T0 + 1000,
+        data: { content: [{ type: 'text', text: 'Time sampled while preparing turn 1, step 1: ...' }], source: { kind: 'time-context', form: 'snapshot' } },
+      },
+      {
+        type: 'user/message', seq: 2, time: T0 + 1001,
+        data: { content: [{ type: 'text', text: 'Current DSH file policy: danger-full-access' }], source: { kind: 'runtime-context', form: 'snapshot' } },
+      },
+      {
+        type: 'user/message', seq: 3, time: T0 + 1002,
+        data: { content: [{ type: 'text', text: '晚饭吃香菜吗' }], source: { kind: 'user', rpcId: 'x' } },
+      },
+      {
+        type: 'user/message', seq: 4, time: T0 + 1003,
+        data: { content: [{ type: 'text', text: '暮春初十：在群里说了句话' }], source: { kind: 'wechat', sender: 'wxid_1' } },
+      },
+      {
+        type: 'user/message', seq: 5, time: T0 + 1004,
+        data: { content: [{ type: 'text', text: '<goal_round>Objective: x</goal_round>' }], source: { kind: 'goal', goalId: 'g1' } },
+      },
+    ])
+    const result = ingestTranscripts({ sessionsRoot: root, stateDir: state, now: '2026-12-05T00:00:00Z' })
+    assert.equal(result.ok, true)
+    assert.equal(result.pointers, 2)
+    const rows = fs.readFileSync(path.join(state, 'transcripts', 'index.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    assert.deepEqual(rows.map((row) => row.speaker), ['owner', 'guest'])
+    assert.deepEqual(rows.map((row) => row.speakerId), ['owner', 'wxid_1'])
+  } finally { removeDir(root); removeDir(state) }
+})
+
+test('transcript-ingest：consult child 与 excludeSessions 都不进共享索引', () => {
+  const root = tempDir('sessions-'); const state = tempDir('state-')
+  try {
+    writeSession(root, 's1', [header, { type: 'user/message', seq: 1, time: T0 + 1000, data: { content: [{ type: 'text', text: '主会话' }], source: { kind: 'user' } } }])
+    writeSession(root, 'child-1', [header, { type: 'user/message', seq: 1, time: T0 + 1001, data: { content: [{ type: 'text', text: '子代理任务' }], source: { kind: 'user' } } }])
+    writeSession(root, 'other', [header, { type: 'user/message', seq: 1, time: T0 + 1002, data: { content: [{ type: 'text', text: '另一个会话' }], source: { kind: 'user' } } }])
+    const first = ingestTranscripts({ sessionsRoot: root, stateDir: state, now: '2026-12-05T00:00:00Z' })
+    assert.equal(first.sessions, 3)
+    appendConsultRecord(state, { consultId: 'c1', sessionId: 'child-1', planId: 'p1', model: 'qwen', driver: 'agent-loop', at: '2026-12-05T00:00:00Z', status: 'ok' })
+    const result = ingestTranscripts({ sessionsRoot: root, stateDir: state, excludeSessions: ['other'], now: '2026-12-05T00:00:00Z' })
+    assert.equal(result.ok, true)
+    assert.equal(result.sessions, 1)
+    assert.equal(result.excludedSessions, 2)
+    assert.equal(result.excludedPointers, 2)
+    const rows = fs.readFileSync(path.join(state, 'transcripts', 'index.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    assert.deepEqual(rows.map((row) => row.sessionId), ['s1'])
   } finally { removeDir(root); removeDir(state) }
 })

@@ -4,13 +4,14 @@ import assert from 'node:assert/strict'
 import { budgetPlan, buildFittedPlan, promptText } from '../lib/plan.js'
 import { detectEstimator, estimatorMeta, fallbackEstimator, hostEstimator } from '../lib/estimator.js'
 
-test('fallbackEstimator：UTF-8 字节 ×1.10 + 8/消息边界', () => {
+test('fallbackEstimator：UTF-8 字节 ×0.40 + 8/消息边界', () => {
   const estimator = fallbackEstimator()
-  assert.equal(estimator.estimate('abc'), 4)
+  assert.equal(estimator.estimate('abc'), 2)
   assert.equal(estimator.estimate(''), 0)
-  assert.equal(estimator.estimate('鲸'), 4)
-  assert.equal(estimator.measure('abc'), 12)
+  assert.equal(estimator.estimate('鲸'), 2)
+  assert.equal(estimator.measure('abc'), 10)
   assert.equal(estimator.kind, 'fallback_estimated')
+  assert.equal(estimator.version, 'utf8_bytes_040_v1')
   assert.equal(estimator.exact, false)
 })
 

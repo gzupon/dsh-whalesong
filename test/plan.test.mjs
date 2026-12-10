@@ -147,9 +147,9 @@ test('promptText：只认常量层序与表头，不读数组顺序/header', () 
   assert.equal(promptText({ layers: [] }), '')
 })
 
-test('estimateConservative：按 UTF-8 字节 ×1.10 向上取整', () => {
-  assert.equal(estimateConservative('abc'), 4)
-  assert.equal(estimateConservative('鲸'), 4) // 3 bytes × 1.1 = 3.3 → 4
+test('estimateConservative：按 UTF-8 字节 ×0.40 向上取整', () => {
+  assert.equal(estimateConservative('abc'), 2)
+  assert.equal(estimateConservative('鲸'), 2) // 3 bytes × 0.4 = 1.2 → 2
   assert.equal(estimateConservative(''), 0)
 })
 

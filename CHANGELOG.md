@@ -3,6 +3,45 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.72.1 — 2026-12-09
+
+审读 S22/S23 修复：
+
+- 删掉 `cordis.patch.yml` 里重复的 `transcript.excludeSessions`。
+- `#currentPlan` 加外部信号保护：已有 `plan_expired` / `plan_stale` 时不再被 S23 信号覆盖。
+- S22 增加旧索引清理：已排除 child/显式排除会话的指针和 body 从共享索引移除；回执加 `excludedPointers` / `excludedBodies`。
+- `docs/01` protocolVersion 表从 1.4 修正为 1.5。
+- 测试 253 → **254**。
+
+## 0.72.0 — 2026-12-09
+
+S23 estimator 一致性与 CJK 回退（policyVersion v7）：
+
+- 回退口径 `utf8_bytes_v1`（×1.10）→ `utf8_bytes_040_v1`（×0.40 + 8/边界）；中文不再按约 3.3 token/字超估，identity 层不再被挤空。`plan.js` 的 `estimateConservative` 同步。
+- `POLICY_VERSION` → `memory-prompt-v7`；旧计划按设计失效一次。
+- 新增 `status.estimatorInconsistent`：registry 有宿主口径而本地注入仍是保守回退时置 true。
+- 新计划落盘时 `planSignal` 增加 `estimator_inconsistent` / `identity_starved`；`plan_stale` / `plan_expired` 不被覆盖。
+- 真实卡片验证：identity 8/8 入选（旧口径 3/8，丢 5），「你是鲸屿潮生」「你长得像从深海」等段落回归。
+- 测试仍 253（estimator/plan 断言更新）。
+
+## 0.71.4 — 2026-12-09
+
+S22 子代理会话隔离：
+
+- 新增 `lib/consult-registry.js`：`recordConsultRound` 追加 `<stateDir>/agent/consult.jsonl`（consultId/sessionId/planId/model/driver/at/status，只追加、不含正文）。
+- 原文摄入读该登记，跳过 consult child 会话；新增 `config.transcript.excludeSessions` 显式排除表。
+- 摄入回执新增 `excludedSessions` 计数。
+- 测试 252 → 253。
+
+## 0.71.3 — 2026-12-09
+
+原文摄入按 source.kind 过滤宿主注入：
+
+- user/message 的 `source.kind` 命中 time-context / runtime-context / skill-catalog / goal / tool-goal / compact-checkpoint / fish-wake / system 时跳过，不再把宿主注入当成用户原话；老宿主没有 source 时保留正文兜底。
+- 微信等桥来信（kind=wechat / bridge=true）记为 guest，不再冒充 owner；speakerId 用 sender。
+- 正文兜底补 Time sampled / Browser time zone / compact checkpoint / goal 提示。
+- 测试 251 → 252。
+
 ## 0.71.2 — 2026-12-08
 
 指纹缓存与持久化：

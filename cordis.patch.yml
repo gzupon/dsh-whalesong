@@ -52,7 +52,7 @@
           keepDays: 30
           includeAssistant: true
           limitSessions: 50
-          # v4.5：这些会话 id 不进入共享原文索引（child/MCP/bridge 兜底）
+          # 额外排除的会话 id（consult child 会按 agent/consult.jsonl 自动排除）
           excludeSessions: []
         # v4.5 S20：交接笔记保留天数
         handoff:

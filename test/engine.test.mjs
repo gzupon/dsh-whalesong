@@ -861,3 +861,25 @@ test('写入 scope：自报 conversation 与宿主不一致 → unauthorized_sco
     teardown(env)
   }
 })
+
+test('S23：新计划不覆盖 plan_expired/plan_stale 信号', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const registry = createEstimatorRegistry({ fallback: fallbackEstimator() })
+    registry.register('deepseek-flash', fallbackEstimator())
+    const timed = new FishMemory({
+      stateDir: env.stateDir,
+      config: { fishDir: env.fishRoot },
+      now: () => NOW,
+      estimator: fallbackEstimator(),
+      estimators: registry,
+    })
+    timed.promptInfo()
+    timed.planSignal = { code: 'plan_expired', at: new Date(NOW).toISOString(), previousPlanId: 'old' }
+    timed.planCache = null
+    timed.planCaches.clear()
+    timed.promptInfo()
+    assert.equal(timed.planSignal.code, 'plan_expired')
+  } finally { teardown(env) }
+})

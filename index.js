@@ -6,13 +6,13 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=64'
-import { detectEstimator } from './lib/estimator.js?rev=64'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=64'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=64'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=64'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=64'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=64'
+import { FishMemory } from './lib/engine.js?rev=65'
+import { detectEstimator } from './lib/estimator.js?rev=65'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=65'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=65'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=65'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=65'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=65'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -33,7 +33,7 @@ export function apply(ctx, config = {}) {
       } catch {
         tokenMeter = null
       }
-      estimator = detectEstimator({ tokenMeter, safetyFactor: 1.1, messageBoundaries: 1 })
+      estimator = detectEstimator({ tokenMeter, safetyFactor: 0.4, messageBoundaries: 1 })
       estimatorAt = now
       // S2：宿主口径就注册到配置里点名的模型上；只有保守回退时不注册（未知仍要警告）。
       if (estimator && estimator.kind !== 'fallback_estimated') {
