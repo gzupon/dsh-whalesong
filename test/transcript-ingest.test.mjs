@@ -147,3 +147,18 @@ test('transcript-ingest：consult child 与 excludeSessions 都不进共享索�
     assert.deepEqual(rows.map((row) => row.sessionId), ['s1'])
   } finally { removeDir(root); removeDir(state) }
 })
+
+test('transcript-ingest：旧 agent transcript 文件名也能识别 consult child', () => {
+  const root = tempDir('sessions-'); const state = tempDir('state-')
+  try {
+    writeSession(root, 's1', [header, { type: 'user/message', seq: 1, time: T0 + 1000, data: { content: [{ type: 'text', text: '主会话' }], source: { kind: 'user' } } }])
+    writeSession(root, 'child-1', [header, { type: 'user/message', seq: 1, time: T0 + 1001, data: { content: [{ type: 'text', text: '旧子代理' }], source: { kind: 'user' } } }])
+    fs.mkdirSync(path.join(state, 'agent'), { recursive: true })
+    fs.writeFileSync(path.join(state, 'agent', 'transcript-child-1.jsonl'), '{}\n', 'utf8')
+    const result = ingestTranscripts({ sessionsRoot: root, stateDir: state, now: '2026-12-05T00:00:00Z' })
+    assert.equal(result.ok, true)
+    assert.equal(result.excludedSessions, 1)
+    const rows = fs.readFileSync(path.join(state, 'transcripts', 'index.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    assert.deepEqual(rows.map((row) => row.sessionId), ['s1'])
+  } finally { removeDir(root); removeDir(state) }
+})

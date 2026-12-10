@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.72.2 — 2026-12-10
+
+旧 consult child 识别：
+
+- 0.72.1 重载后实测 `excludedPointers:0`；原因是 `agent/consult.jsonl` 只在新代码里写，旧 child 没登记。
+- `readConsultSessions` 增加 legacy 回退：从 `agent/transcript-<sessionId>.jsonl` 文件名识别旧 child。
+- 线上重载+摄入验证：`excludedSessions:1`、`excludedPointers:1`，旧 child 指针已清。
+- 测试 254 → **255**；协议仍 1.3。
+
 ## 0.72.1 — 2026-12-09
 
 审读 S22/S23 修复：
