@@ -883,3 +883,16 @@ test('S23：新计划不覆盖 plan_expired/plan_stale 信号', () => {
     assert.equal(timed.planSignal.code, 'plan_expired')
   } finally { teardown(env) }
 })
+
+test('S17：M0 写 service 租约；别的活 PID 持有则写入 service_locked', () => {
+  const env = setup()
+  try {
+    const lease = path.join(env.stateDir, 'service.json')
+    assert.equal(fs.existsSync(lease), true)
+    assert.equal(JSON.parse(fs.readFileSync(lease, 'utf8')).pid, process.pid)
+    fs.writeFileSync(lease, JSON.stringify({ schema: 'whalesong/service@1', mode: 'm0', pid: process.ppid, at: new Date().toISOString() }), 'utf8')
+    const outside = new FishMemory({ stateDir: env.stateDir, config: { fishDir: env.fishRoot }, now: () => NOW })
+    assert.equal(outside.build().reason, 'service_locked')
+    assert.equal(outside.status().service.mode, 'm1')
+  } finally { teardown(env) }
+})
