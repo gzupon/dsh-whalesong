@@ -72,6 +72,7 @@ test('agent-driver：setup 注册 systemPrompt、restrict 工具面；followup +
   assert.equal(state.section.text, '这是计划正文')
   assert.deepEqual(state.restriction.allow, [...AGENT_DRIVER_ALLOWED_TOOLS])
   assert.deepEqual(state.registered.map((row) => row.name).sort(), ['fish_recall', 'fish_status', 'memory_recall', 'memory_write'])
+  assert.ok(Array.isArray(state.registered.find((row) => row.name === 'fish_status').output.render({}, { ok: true })))
   assert.equal(state.message.role, 'user')
   assert.equal(state.message.content[0].text, '这是任务')
   assert.equal(state.disposed, 1)

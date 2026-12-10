@@ -3,6 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.74.1 — 2026-12-10
+
+S18 live render 修复：
+
+- 真实 agent-loop 成功创建 child，但 child 工具报 `content.some is not a function`。
+- 根因：`ToolOutputDefinition.render` 必须返回 `ContentBlock[]`；child 包装返回了 JSON 字符串。
+- `toolOutput` 改为 `[{ type:'text', text: JSON.stringify(value) }]`；补 render 断言。
+- 测试仍 257；协议仍 1.3。
+
 ## 0.74.0 — 2026-12-10
 
 S14 会话白名单/任务帽：
