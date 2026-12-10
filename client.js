@@ -200,7 +200,9 @@ window.__ModuleLoader__.load({
       return fetch(url, init).then(function (response) {
         return response.json().then(function (body) {
           if (!response.ok) {
-            var reason = body && body.error ? body.error : 'HTTP ' + response.status
+            var reason = body && (body.error || body.reason)
+              ? String(body.error || body.reason)
+              : 'HTTP ' + response.status
             throw new Error(reason)
           }
           return body
@@ -532,7 +534,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'fm-title-wrap' },
           h('h2', { className: 'fm-title' }, '鲸歌 · 记忆'),
-          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · v0.35.0 · 读 dsh-fish → 三卡 → 只读'),
+          h('span', { className: 'fm-sub' }, 'DSH-WHALESONG · 读 dsh-fish → 三卡 → 只读'),
         ),
         h(
           'div',
@@ -1103,7 +1105,8 @@ window.__ModuleLoader__.load({
                 h('button', {
                   className: 'fm-btn fm-btn-main',
                   type: 'button',
-                  disabled: state.busy,
+                  disabled: state.busy || verified < 1,
+                  title: verified < 1 ? '需要至少一条核验证据，当前为 0' : '晋升到核心提示层',
                   onClick: function () { promote(row.id) },
                 }, '晋升核心'),
                 h('button', {
