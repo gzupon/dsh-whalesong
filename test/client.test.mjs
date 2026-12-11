@@ -41,6 +41,8 @@ test('client.js：只走自家接口，不碰 document.body', () => {
   assert.ok(source.includes('/egress'))
   assert.ok(source.includes("'/pending/settings'"))
   assert.ok(source.includes('autoDiscardStale'))
+  assert.ok(source.includes('autoApprove'))
+  assert.ok(source.includes('自动确认安全 create'))
   assert.ok(source.includes('fm-pending-setting'))
   assert.ok(source.includes("'/transcript/tail'"))
   assert.ok(source.includes("'/subagent/records'"))

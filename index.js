@@ -6,14 +6,14 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=75'
-import { detectEstimator } from './lib/estimator.js?rev=75'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=75'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=75'
-import { conversationAllowed } from './lib/egress.js?rev=75'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=75'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=75'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=75'
+import { FishMemory } from './lib/engine.js?rev=76'
+import { detectEstimator } from './lib/estimator.js?rev=76'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=76'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=76'
+import { conversationAllowed } from './lib/egress.js?rev=76'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=76'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=76'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=76'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -337,7 +337,7 @@ tool({
 
 tool({
   name: 'memory_confirm',
-  description: 'List or adjudicate pending proposals. action=list shows ingest proposals plus subagent write candidates (with lineage); confirm applies a create/revise/stale proposal into the ledger, or approves a pending-… write into the subagent partition (lineage_echo refuses); reject drops an ingest proposal or retracts a write candidate. Nothing is activated without confirm.',
+  description: 'List or adjudicate pending proposals. action=list shows ingest proposals plus subagent write candidates (with lineage); confirm applies a create/revise/stale proposal into the ledger, or approves a pending-… write into the subagent partition (lineage_echo refuses); reject drops an ingest proposal or retracts a write candidate. Nothing is activated without confirm; the optional autoApprove setting only auto-confirms safe new creates with a source, never revise/stale/subagent writes.',
   parameters: {
     type: 'object',
     properties: {

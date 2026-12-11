@@ -675,7 +675,7 @@ test('POST /pending/settings：开关读写与 400/409', async () => {
     ? { ok: false, reason: 'invalid_setting' }
     : input.autoDiscardStale === 'locked'
       ? { ok: false, reason: 'service_locked', holder: { pid: 1 } }
-      : { ok: true, settings: { autoDiscardStale: input.autoDiscardStale, source: 'runtime' } }
+      : { ok: true, settings: { autoDiscardStale: input.autoDiscardStale, autoApprove: input.autoApprove, source: 'runtime' } }
   const ok = await run(handler, {
     method: 'POST',
     url: '/whalesong/api/pending/settings',
@@ -684,6 +684,14 @@ test('POST /pending/settings：开关读写与 400/409', async () => {
   })
   assert.equal(ok.res.status, 200)
   assert.equal(ok.body.settings.autoDiscardStale, true)
+  const approve = await run(handler, {
+    method: 'POST',
+    url: '/whalesong/api/pending/settings',
+    headers: { host: 'h', origin: 'http://h' },
+    body: JSON.stringify({ autoApprove: true }),
+  })
+  assert.equal(approve.res.status, 200)
+  assert.equal(approve.body.settings.autoApprove, true)
   const bad = await run(handler, {
     method: 'POST',
     url: '/whalesong/api/pending/settings',

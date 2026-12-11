@@ -260,7 +260,7 @@ window.__ModuleLoader__.load({
             return Promise.all([
               fetchJson(found.base + '/cards').catch(function () { return { cards: null } }),
               fetchJson(found.base + '/prompt').catch(function () { return null }),
-              fetchJson(found.base + '/pending').catch(function () { return { ok: true, proposals: [], writes: [], settings: { autoDiscardStale: false, source: 'config' } } }),
+              fetchJson(found.base + '/pending').catch(function () { return { ok: true, proposals: [], writes: [], settings: { autoDiscardStale: false, autoApprove: false, source: 'config' } } }),
               fetchJson(found.base + '/usage').catch(function () { return null }),
               fetchJson(found.base + '/subagent/records').catch(function () { return { ok: true, records: [] } }),
             ]).then(function (results) {
@@ -361,6 +361,31 @@ window.__ModuleLoader__.load({
               notice: result && result.ok === false
                 ? '设置没保存：' + str(result.reason, '未知原因')
                 : next ? '已开启：stale 提案会自动清掉' : '已关闭：stale 提案保留',
+            })
+            load()
+          })
+          .catch(function (error) {
+            patch({ busy: false, notice: '设置失败：' + String(error && error.message ? error.message : error) })
+          })
+      }
+
+      function toggleAutoApprove() {
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        var pending = obj(state.pending) || {}
+        var settings = obj(pending.settings) || {}
+        var next = settings.autoApprove !== true
+        patch({ busy: true, notice: '' })
+        fetchJson(base + '/pending/settings', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ autoApprove: next }),
+        })
+          .then(function (result) {
+            patch({
+              busy: false,
+              notice: result && result.ok === false
+                ? '设置没保存：' + str(result.reason, '未知原因')
+                : next ? '已开启：只自动确认安全的 create；revise/stale/子代理仍人工' : '已关闭：所有提案都等人裁定',
             })
             load()
           })
@@ -1092,6 +1117,7 @@ window.__ModuleLoader__.load({
 
       var pendingSettings = obj(pending.settings) || {}
       var autoDiscardStale = pendingSettings.autoDiscardStale === true
+      var autoApprove = pendingSettings.autoApprove === true
       var pendingCard = h(
         Card,
         { title: '待裁定', meta: '子代理写入 ' + pendingWrites.length + ' · 摄入提案 ' + pendingProposals.length, wide: true },
@@ -1105,6 +1131,16 @@ window.__ModuleLoader__.load({
           }),
           h('span', null, '自动清掉 stale 提案'),
           h('span', { className: 'fm-pending-hint' }, autoDiscardStale ? '开 · 旧记录不会自动标 stale' : '关 · stale 保留待裁定'),
+        ),
+        h('label', { className: 'fm-pending-setting' },
+          h('input', {
+            type: 'checkbox',
+            checked: autoApprove,
+            disabled: state.busy,
+            onChange: function () { toggleAutoApprove() },
+          }),
+          h('span', null, '自动确认安全 create'),
+          h('span', { className: 'fm-pending-hint' }, autoApprove ? '开 · 只过普通新建；revise/stale/子代理仍人工' : '关 · 所有提案都等人裁定'),
         ),
         pendingCount === 0 ? h(Note, null, '现在没有待裁定。') : null,
         h(

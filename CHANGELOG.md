@@ -3,7 +3,15 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
-## 0.89.1 — 2026-12-11
+## 0.90.0 — 2026-12-11
+
+pending 分级自动审批：
+
+- 新增 `pending.autoApprove`，默认关；页面开关和 `/pending/settings` 可写。
+- 只自动确认 `propose_create`：`state=new`、非 identity、非 subagent 分区、有非空 source。
+- revise、stale、无来源、子代理写入继续人工；只对开关打开后的新提案生效。
+- 每批自动确认写 `pending-auto-approve` 审计；build 返回 `autoApproved`。
+- 测试 283 → **285**。
 
 - `findArchivedRecord` 不再全量读 snapshot；只读 index + 命中 segment 的 offset 一行。
 - 新增“删 snapshot 后仍可查”的回归；`readSnapshot` 移除。

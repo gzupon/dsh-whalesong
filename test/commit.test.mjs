@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
 import { appendLedger, contentHashOf, ledgerPaths, readLedger, readRecords } from '../lib/ledger.js'
-import { appendProposals, applyProposal, listProposals } from '../lib/commit.js'
+import { appendProposals, applyProposal, autoApproveProposals, isAutoApprovable, listProposals } from '../lib/commit.js'
 import { FishMemory } from '../lib/engine.js'
 import { tempDir, removeDir } from './helpers.mjs'
 
@@ -91,6 +91,54 @@ test('proposals：autoDiscardStale=true 才连 propose_stale 一起清', () => {
     appendProposals(dir, [{ state: 'missing', op: 'propose_stale', id: 'mem-old', at, revision: 2 }])
     const engine = new FishMemory({ stateDir: dir, config: { pending: { autoDiscardStale: true } } })
     assert.equal(engine.listProposals().proposals.length, 0)
+  } finally { removeDir(dir) }
+})
+
+test('proposals：autoApprove 只挑安全 create，revise/stale/无来源/身份都不碰', () => {
+  const dir = tempDir('commit-autoapprove-')
+  try {
+    const good = {
+      state: 'new', op: 'propose_create', at, revision: 1,
+      record: { id: 'mem-good', identityKey: 'works:p1', source: 'works', key: 'p1', kind: 'memory', text: '可自动', status: 'candidate', contentHash: contentHashOf('可自动') },
+    }
+    const noSource = {
+      state: 'new', op: 'propose_create', at, revision: 1,
+      record: { id: 'mem-nosrc', identityKey: 'works:p2', key: 'p2', kind: 'memory', text: '没来源', status: 'candidate', contentHash: contentHashOf('没来源') },
+    }
+    const identity = {
+      state: 'new', op: 'propose_create', at, revision: 1,
+      record: { id: 'mem-id', identityKey: 'identity:p3', source: 'works', key: 'p3', kind: 'identity', text: '身份', status: 'candidate', contentHash: contentHashOf('身份') },
+    }
+    const revise = {
+      state: 'changed', op: 'propose_revise', at, revision: 2, oldId: 'mem-old',
+      record: { id: 'mem-rev', identityKey: 'works:p4', source: 'works', key: 'p4', kind: 'memory', text: '改旧', status: 'candidate', contentHash: contentHashOf('改旧') },
+    }
+    const stale = { state: 'missing', op: 'propose_stale', id: 'mem-old', at, revision: 2 }
+    const result = appendProposals(dir, [good, noSource, identity, revise, stale], { autoApprove: true })
+    assert.equal(result.added, 5)
+    assert.equal(result.autoCandidates.length, 1)
+    const goodId = listProposals(dir).find((row) => row.record.id === 'mem-good').proposalId
+    assert.deepEqual(result.autoCandidates, [goodId])
+    assert.equal(isAutoApprovable(revise), false)
+    assert.equal(isAutoApprovable(stale), false)
+    assert.equal(isAutoApprovable(identity), false)
+
+    const applied = autoApproveProposals(dir, result.autoCandidates, { at })
+    assert.equal(applied[0].ok, true)
+    assert.equal(listProposals(dir).length, 4)
+    assert.equal(readRecords(dir).records.find((row) => row.id === 'mem-good').status, 'active')
+  } finally { removeDir(dir) }
+})
+
+test('settings：autoApprove 可单独开，非法值拒绝', () => {
+  const dir = tempDir('commit-autoapprove-setting-')
+  try {
+    const engine = new FishMemory({ stateDir: dir, config: {} })
+    assert.equal(engine.pendingSettings().autoApprove, false)
+    assert.equal(engine.setPendingSettings({ autoApprove: true }).ok, true)
+    assert.equal(engine.pendingSettings().autoApprove, true)
+    assert.equal(engine.pendingSettings().autoDiscardStale, false)
+    assert.equal(engine.setPendingSettings({ autoApprove: 'yes' }).reason, 'invalid_setting')
   } finally { removeDir(dir) }
 })
 

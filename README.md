@@ -316,5 +316,5 @@ node scripts/workboard.mjs bump --to 0.77.1 --force --reason "hotfix"
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补源
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54–§59 记口径与缺口）
 - 代码当前协商 `whalesong-memory/1.5`（兼容 1.3/1.4）；v4.5 的 S14–S23 与 D18–D20 定义已落地。
-- `node --test` — 283 例
+- `node --test` — 285 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时
