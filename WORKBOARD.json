@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
   "version": "0.84.0",
-  "updatedAt": "2026-12-11T04:47:43.379Z",
+  "updatedAt": "2026-12-11T04:49:18.884Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -221,9 +221,9 @@
         "README.md",
         "cordis.patch.yml"
       ],
-      "status": "claimed",
+      "status": "done",
       "at": "2026-12-11T04:46:27.066Z",
-      "closedAt": null,
+      "closedAt": "2026-12-11T04:49:18.884Z",
       "note": null
     }
   ]
