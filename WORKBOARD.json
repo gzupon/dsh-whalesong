@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
-  "version": "0.86.0",
-  "updatedAt": "2026-12-11T04:57:06.246Z",
+  "version": "0.87.0",
+  "updatedAt": "2026-12-11T04:59:41.954Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -259,6 +259,26 @@
       "status": "done",
       "at": "2026-12-11T04:55:28.791Z",
       "closedAt": "2026-12-11T04:57:06.246Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxiim8du-fno4",
+      "title": "D17 served-plan/audit 索引",
+      "owner": "session-bfaf183d-7735-41bd-853c-71e58f13457a",
+      "files": [
+        "lib/served-plan.js",
+        "lib/audit.js",
+        "lib/index-store.js",
+        "test/served-plan.test.mjs",
+        "test/audit.test.mjs",
+        "test/lock.test.mjs",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md",
+        "README.md"
+      ],
+      "status": "claimed",
+      "at": "2026-12-11T04:58:08.754Z",
+      "closedAt": null,
       "note": null
     }
   ]
