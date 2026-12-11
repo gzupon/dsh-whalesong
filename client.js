@@ -215,7 +215,7 @@ window.__ModuleLoader__.load({
     // =====================================================================
 
     function Page() {
-      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false, selectedSubagent: {}, subagentExpanded: false, egressId: '', egressAllow: false, egressReason: '', egressResult: null }
+      var initial = { loading: true, error: '', status: null, cards: null, prompt: null, pending: null, usage: null, subagentRecords: null, notice: '', busy: false, selectedSubagent: {}, subagentExpanded: false, egressId: '', egressAllow: false, egressReason: '', egressResult: null, budgetDraft: null, budgetBusy: false }
       var pair = useState(initial)
       var state = pair[0]
       var setState = pair[1]
@@ -264,6 +264,15 @@ window.__ModuleLoader__.load({
               fetchJson(found.base + '/usage').catch(function () { return null }),
               fetchJson(found.base + '/subagent/records').catch(function () { return { ok: true, records: [] } }),
             ]).then(function (results) {
+              var budgetInfo = obj(found.status && found.status.budgetSettings) || {}
+              var budgetCaps = obj(budgetInfo.layerCaps) || {}
+              var budgetQuotas = obj(budgetInfo.layerQuotas) || {}
+              if (Object.keys(budgetQuotas).length === 0) {
+                var planLayers = results[1] && results[1].plan && Array.isArray(results[1].plan.layers) ? results[1].plan.layers : []
+                planLayers.forEach(function (layer) {
+                  if (layer && layer.id !== 'reserve') budgetQuotas[layer.id] = num(layer.allocatedTokens, 0)
+                })
+              }
               patch({
                 loading: false,
                 apiBase: found.base,
@@ -273,6 +282,16 @@ window.__ModuleLoader__.load({
                 pending: results[2],
                 usage: results[3],
                 subagentRecords: results[4],
+                budgetDraft: {
+                  promptBudgetTokens: num(budgetInfo.promptBudgetTokens, 5500),
+                  caps: {
+                    identity: budgetCaps.identity == null ? '' : String(budgetCaps.identity),
+                    relevant: budgetCaps.relevant == null ? '' : String(budgetCaps.relevant),
+                    recent: budgetCaps.recent == null ? '' : String(budgetCaps.recent),
+                    index: budgetCaps.index == null ? '' : String(budgetCaps.index),
+                  },
+                  quotas: budgetQuotas,
+                },
               })
             })
           })
@@ -580,6 +599,9 @@ window.__ModuleLoader__.load({
       var stackedCount = subagentRows.length - shownSubagentRows.length
       var transcriptState = obj(status.transcript) || {}
       var transcriptEnabled = transcriptState.enabled === true
+      var writeStats = obj(status.write) || {}
+      var rejectedWrites = num(writeStats.rejected, 0)
+      var cardVerify = obj(status.verify) || {}
 
       // 总览
       var overview = h(
@@ -597,7 +619,7 @@ window.__ModuleLoader__.load({
             h(KeyValue, { k: '版本链' }, verified ? '版本链结构通过' : '未通过'),
             h(KeyValue, { k: '矩阵' }, arr(status.substrate).length + ' 维'),
             h(KeyValue, { k: 'tokens 台账' }, num(usage.entries, 0) + ' 次 · ' + num(usage.usedTokens, 0) + ' tok'),
-            h(KeyValue, { k: '失败' }, state.notice || '—'),
+            h(KeyValue, { k: '失败' }, rejectedWrites > 0 ? rejectedWrites + ' 次拒写' : '无'),
           ),
           h(
             'div',
@@ -610,13 +632,16 @@ window.__ModuleLoader__.load({
                   { className: 'fm-cards' },
                   ['memory', 'persona', 'character'].map(function (kind) {
                     var info = obj(status.cards && status.cards[kind])
+                    var verifyInfo = obj(cardVerify[kind]) || {}
                     var label = kind === 'memory' ? '记忆卡' : kind === 'persona' ? '人格卡' : '性格卡'
                     return h(
                       'div',
                       { className: 'fm-chip-card', key: kind },
                       h('div', { className: 'fm-chip-name' }, label),
                       h('div', { className: 'fm-chip-meta' }, info ? 'v' + num(info.version, 0) + ' · ' + num(info.versionCount, 0) + ' 版' : '未建'),
-                      h('div', { className: 'fm-chip-hash' }, info ? (info.hash ? hashShort(info.hash) : '无封条') : '—'),
+                      h('div', { className: 'fm-chip-hash' }, info
+                        ? (info.hash ? hashShort(info.hash) : (verifyInfo.ok === true ? '链校验通过' : '链未校验'))
+                        : '—'),
                     )
                   }),
                 ),
@@ -844,12 +869,13 @@ window.__ModuleLoader__.load({
               var allocated = Math.max(1, num(layer.allocatedTokens, 1))
               var used = num(layer.usedTokens, 0)
               var percent = Math.max(0, Math.min(100, Math.round((used / allocated) * 100)))
+              var emptyHint = str(layer.id) === 'relevant' && used === 0 && num(layer.droppedCount, 0) === 0 ? ' · 需任务文本' : ''
               return h(
                 'div',
                 { className: 'fm-plan-row', key: str(layer.id) },
                 h('span', { className: 'fm-plan-name' }, str(planLayerNames[str(layer.id)] || layer.id)),
                 h('span', { className: 'fm-plan-bar' }, h('span', { className: 'fm-plan-fill', style: { width: percent + '%' } })),
-                h('span', { className: 'fm-plan-num' }, used + '/' + allocated + (num(layer.droppedCount, 0) > 0 ? ' · 丢' + num(layer.droppedCount, 0) : '')),
+                h('span', { className: 'fm-plan-num' }, used + '/' + allocated + (num(layer.droppedCount, 0) > 0 ? ' · 丢' + num(layer.droppedCount, 0) : '') + emptyHint),
               )
             }),
           ),
@@ -882,6 +908,93 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function saveBudget() {
+        var draft = obj(state.budgetDraft)
+        if (!draft) return
+        var base = str(state.apiBase, API_CANDIDATES[0])
+        var caps = {}
+        ;['identity', 'relevant', 'recent', 'index'].forEach(function (id) {
+          var raw = draft.caps ? draft.caps[id] : ''
+          if (raw === '' || raw == null) return
+          var value = Number(raw)
+          if (Number.isFinite(value) && value >= 0) caps[id] = Math.floor(value)
+        })
+        patch({ budgetBusy: true, error: '' })
+        fetchJson(base + '/budget/settings', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            promptBudgetTokens: Number(draft.promptBudgetTokens),
+            layerCaps: caps,
+          }),
+        }).then(
+          function () {
+            patch({ budgetBusy: false, notice: '预算已保存，下一轮生效' })
+            load()
+          },
+          function (error) {
+            patch({ budgetBusy: false, error: String(error && error.message ? error.message : error) })
+          },
+        )
+      }
+
+      function budgetEditor() {
+        var draft = obj(state.budgetDraft)
+        if (!draft) return null
+        var rows = [['identity', '身份/价值'], ['relevant', '相关'], ['recent', '近期'], ['index', '索引']]
+        return h(
+          'div',
+          { className: 'fm-budget' },
+          h('div', { className: 'fm-budget-title' }, '预算上限（0 = 关闭该层；留空 = 用默认配额；只削不借）'),
+          h(
+            'div',
+            { className: 'fm-budget-row' },
+            h('label', null, '总预算'),
+            h('input', {
+              className: 'fm-input fm-budget-total',
+              type: 'number',
+              min: 1000,
+              max: 40000,
+              step: 100,
+              value: draft.promptBudgetTokens,
+              onChange: function (event) {
+                patch({ budgetDraft: Object.assign({}, draft, { promptBudgetTokens: event && event.target ? event.target.value : '' }) })
+              },
+            }),
+            h('span', { className: 'fm-budget-hint' }, 'token（1000–40000）'),
+          ),
+          rows.map(function (row) {
+            var id = row[0]
+            var quota = num(draft.quotas && draft.quotas[id], 0)
+            return h(
+              'div',
+              { className: 'fm-budget-row', key: id },
+              h('label', null, row[1]),
+              h('input', {
+                className: 'fm-input fm-budget-cap',
+                type: 'number',
+                min: 0,
+                max: quota,
+                placeholder: String(quota),
+                value: draft.caps ? draft.caps[id] : '',
+                onChange: function (event) {
+                  var caps = Object.assign({}, draft.caps || {})
+                  var raw = event && event.target ? event.target.value : ''
+                  caps[id] = raw === '' ? '' : raw
+                  patch({ budgetDraft: Object.assign({}, draft, { caps: caps }) })
+                },
+              }),
+              h('span', { className: 'fm-budget-hint' }, '默认 ' + quota),
+            )
+          }),
+          h(
+            'button',
+            { className: 'fm-btn', type: 'button', disabled: state.budgetBusy, onClick: saveBudget },
+            state.budgetBusy ? '保存中…' : '保存预算（下一轮生效）',
+          ),
+        )
+      }
+
       var promptCard = h(
         Card,
         {
@@ -891,6 +1004,7 @@ window.__ModuleLoader__.load({
         },
         h(Note, null, '这是下一轮真正注入 systemPrompt.section 的原文；本轮已经发出去的回溯不了，重建后才变。'),
         planPreview(),
+        budgetEditor(),
         promptText
           ? h(
               'div',
@@ -1314,6 +1428,13 @@ window.__ModuleLoader__.load({
 '.fm-plan-head{font-size:12px;color:var(--dsw-alias-text-2,#666);line-height:1.5;word-break:break-word}',
 '.fm-plan-layers{display:flex;flex-direction:column;gap:5px}',
 '.fm-plan-row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px}',
+      '.fm-budget{margin-top:2px;border:1px solid var(--dsw-alias-border-l1,#e3e5e8);border-radius:8px;padding:10px;background:var(--dsw-alias-bg-layer-2,rgba(0,0,0,.02))}',
+      '.fm-budget-title{font-size:12px;color:var(--dsw-alias-label-secondary,#666);margin-bottom:6px}',
+      '.fm-budget-row{display:grid;grid-template-columns:76px 120px minmax(0,1fr);gap:8px;align-items:center;font-size:12px;margin-top:6px}',
+      '.fm-budget-row label{color:var(--dsw-alias-label-secondary,#666)}',
+      '.fm-budget-total,.fm-budget-cap{padding:4px 6px;font-size:12px}',
+      '.fm-budget-hint{color:var(--dsw-alias-label-secondary,#888);font-size:11.5px}',
+      '.fm-budget button{margin-top:10px}',
 '.fm-plan-name{color:var(--dsw-alias-text-2,#666)}',
 '.fm-plan-bar{height:6px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,#eee);overflow:hidden}',
 '.fm-plan-fill{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-brand-1,#4a7cff)}',

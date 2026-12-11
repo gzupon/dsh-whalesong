@@ -57,6 +57,34 @@ test('v4.5 S19：会话发现只列当前 timeline，timeline=null 只列当前�
   } finally { removeDir(root); removeDir(state) }
 })
 
+test('v4.5 S19：会话标题从 DSH overview / projcache 补上', () => {
+  const home = tempDir('dsh-home-'); const state = tempDir('state-')
+  try {
+    const root = path.join(home, 'sessions')
+    writeSession(root, 's1', ['会话一'])
+    writeSession(root, 's2', ['会话二'])
+    const cacheDir = path.join(home, 'storages', 'dsh-context', 'overview-cache.v3')
+    fs.mkdirSync(cacheDir, { recursive: true })
+    fs.writeFileSync(path.join(cacheDir, 'shard-00.json'), JSON.stringify({
+      format: 3,
+      sessions: [
+        { materialization: { facts: { id: 's1' } }, values: { title: '  会话一的标题  ' } },
+      ],
+    }))
+    const projDir = path.join(home, 'storages', 'session_projcache', 'sessions')
+    fs.mkdirSync(projDir, { recursive: true })
+    fs.writeFileSync(path.join(projDir, 's2.json'), JSON.stringify({
+      record: { rows: { title: { ver: 1, seq: 3, val: '项目缓存标题' } } },
+    }))
+    ingestTranscripts({ sessionsRoot: root, stateDir: state, timelineId: 't1', sessionTimelines: { s1: 't1', s2: 't1' } })
+    const listed = transcriptSessions({ stateDir: state, sessionsRoot: root, timeline: 't1', limit: 10 })
+    assert.equal(listed.sessions.length, 2)
+    const byId = Object.fromEntries(listed.sessions.map((row) => [row.sessionId, row.title]))
+    assert.equal(byId.s1, '会话一的标题')
+    assert.equal(byId.s2, '项目缓存标题')
+  } finally { removeDir(home); removeDir(state) }
+})
+
 test('v4.5 S19：tail 默认排除当前会话；timeline 缺失报 timeline_unset', () => {
   const root = tempDir('sessions-'); const state = tempDir('state-')
   try {

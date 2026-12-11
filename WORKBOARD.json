@@ -1,0 +1,230 @@
+{
+  "schema": "whalesong/workboard@1",
+  "version": "0.84.0",
+  "updatedAt": "2026-12-11T04:47:43.379Z",
+  "tasks": [
+    {
+      "id": "wb-mxh3pyqi-bump",
+      "title": "bump ? → 0.77.0",
+      "owner": "bootstrap",
+      "files": [],
+      "status": "done",
+      "at": "2026-12-10T05:13:22.458Z",
+      "closedAt": "2026-12-10T05:13:22.458Z",
+      "note": "version bump"
+    },
+    {
+      "id": "wb-mxh3trta-5pvv",
+      "title": "workboard",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "index.js",
+        "cordis.patch.yml",
+        "README.md",
+        "package.json",
+        "CHANGELOG.md",
+        "docs/01-记忆投影设计-v4.5.md",
+        "docs/02-v4.2-实现对账.md"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:16:20.110Z",
+      "closedAt": "2026-12-10T05:16:22.245Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxh48t68-bump",
+      "title": "bump 0.78.0 → 0.78.1",
+      "owner": "sync-fix",
+      "files": [],
+      "status": "done",
+      "at": "2026-12-10T05:28:01.712Z",
+      "closedAt": "2026-12-10T05:28:01.712Z",
+      "note": "version bump"
+    },
+    {
+      "id": "wb-mxh4l7k8-zrgr",
+      "title": "每层预算上限",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "lib/plan.js",
+        "lib/engine.js",
+        "lib/settings.js",
+        "lib/api.js",
+        "client.js",
+        "cordis.patch.yml",
+        "README.md",
+        "CHANGELOG.md",
+        "docs/01-记忆投影设计-v4.5.md",
+        "docs/02-v4.2-实现对账.md",
+        "test/plan.test.mjs",
+        "test/engine.test.mjs"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:37:40.232Z",
+      "closedAt": "2026-12-10T05:37:42.369Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxh4oiwa-9bge",
+      "title": "预算面板空值修复",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "client.js",
+        "package.json",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:40:14.890Z",
+      "closedAt": "2026-12-10T05:40:17.015Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxh4sdwk-an3k",
+      "title": "总览失败行修正",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "client.js",
+        "package.json",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:43:15.044Z",
+      "closedAt": "2026-12-10T05:43:17.119Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxh4utbj-a0bq",
+      "title": "三张卡显示修正",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "client.js",
+        "package.json",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:45:08.335Z",
+      "closedAt": "2026-12-10T05:45:10.424Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxh4z7lu-velr",
+      "title": "相关层空提示",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "client.js",
+        "package.json",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:48:33.474Z",
+      "closedAt": "2026-12-10T05:48:35.541Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxh54p9d-iixz",
+      "title": "ingest",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "lib/engine.js",
+        "lib/commit.js",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "docs/01-记忆投影设计-v4.5.md",
+        "docs/02-v4.2-实现对账.md",
+        "test/commit.test.mjs"
+      ],
+      "status": "done",
+      "at": "2026-12-10T05:52:49.633Z",
+      "closedAt": "2026-12-10T05:52:51.776Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxihrbvc-5yj8",
+      "title": "会话标题",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "lib/engine.js",
+        "lib/transcript-ingest.js",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "docs/01-记忆投影设计-v4.5.md",
+        "docs/02-v4.2-实现对账.md",
+        "test/transcript-tail.test.mjs"
+      ],
+      "status": "done",
+      "at": "2026-12-11T04:34:06.936Z",
+      "closedAt": "2026-12-11T04:34:09.093Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxihvosz-9vbh",
+      "title": "工作台",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "lib/workboard.js",
+        "scripts/workboard.mjs",
+        "index.js",
+        "test/workboard.test.mjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "docs/01-记忆投影设计-v4.5.md",
+        "docs/02-v4.2-实现对账.md",
+        "cordis.patch.yml"
+      ],
+      "status": "done",
+      "at": "2026-12-11T04:37:30.323Z",
+      "closedAt": "2026-12-11T04:38:26.274Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxii2p3b-l3a9",
+      "title": "本地实时推送",
+      "owner": "session-0d48c4ec-257c-46a4-a95d-e5dedd573661",
+      "files": [
+        "lib/push.js",
+        "index.js",
+        "lib/engine.js",
+        "scripts/workboard.mjs",
+        "test/push.test.mjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "cordis.patch.yml",
+        "docs/01-记忆投影设计-v4.5.md",
+        "docs/02-v4.2-实现对账.md"
+      ],
+      "status": "done",
+      "at": "2026-12-11T04:42:57.287Z",
+      "closedAt": "2026-12-11T04:44:23.815Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxii76yi-vcq2",
+      "title": "D15 consultId readFrom 继承",
+      "owner": "session-bfaf183d-7735-41bd-853c-71e58f13457a",
+      "files": [
+        "lib/consult-registry.js",
+        "lib/engine.js",
+        "index.js",
+        "mcp/server.mjs",
+        "test/engine.test.mjs",
+        "test/subagent.test.mjs",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md",
+        "README.md",
+        "cordis.patch.yml"
+      ],
+      "status": "claimed",
+      "at": "2026-12-11T04:46:27.066Z",
+      "closedAt": null,
+      "note": null
+    }
+  ]
+}

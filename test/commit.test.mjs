@@ -109,3 +109,23 @@ test('settings：页面开关优先于配置，invalid 拒绝', () => {
     assert.equal(engine.setPendingSettings({ autoDiscardStale: 'yes' }).reason, 'invalid_setting')
   } finally { removeDir(dir) }
 })
+
+test('proposals：autoDiscardStale 不再静默丢 missing，直接落成 stale；retracted 不碰', () => {
+  const dir = tempDir('commit-autostale-')
+  try {
+    appendLedger(dir, [
+      { schema: 'whalesong/ledger@1', op: 'upsert', at, revision: 1, record: { id: 'mem-gone', identityKey: 'works:d1', source: 'works', key: 'd1', kind: 'memory', text: '旧快照', status: 'active', contentHash: contentHashOf('旧快照') } },
+      { schema: 'whalesong/ledger@1', op: 'upsert', at, revision: 1, record: { id: 'mem-dead', identityKey: 'works:d2', source: 'works', key: 'd2', kind: 'memory', text: '已撤回', status: 'retracted', contentHash: contentHashOf('已撤回') } },
+    ])
+    const result = appendProposals(dir, [
+      { state: 'missing', op: 'propose_stale', id: 'mem-gone', at, revision: 2 },
+      { state: 'missing', op: 'propose_stale', id: 'mem-dead', at, revision: 2 },
+    ], { autoDiscardStale: true })
+    assert.equal(result.staled, 1)
+    assert.equal(result.added, 0)
+    assert.equal(listProposals(dir).length, 0)
+    const records = readRecords(dir).records
+    assert.equal(records.find((row) => row.id === 'mem-gone').status, 'stale')
+    assert.equal(records.find((row) => row.id === 'mem-dead').status, 'retracted')
+  } finally { removeDir(dir) }
+})

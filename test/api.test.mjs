@@ -36,7 +36,7 @@ function makeReq({ method = 'GET', url = '/whalesong/api/status', headers = {}, 
 function setup() {
   const calls = []
   const engine = {
-    status: () => ({ ok: true, schema: 'test', initialized: true, protocol: { version: 'whalesong-memory/1.3' } }),
+    status: () => ({ ok: true, schema: 'test', initialized: true, protocol: { version: 'whalesong-memory/1.5' } }),
     readCards: () => ({ memory: { version: 1 }, persona: null, character: null }),
     promptInfo: (runtime = {}) => ({
       ok: true,
@@ -218,11 +218,16 @@ test('协议协商：不认识的版本整体拒；/status 仍报可用版本', 
   const status = await run(handler, { url: '/whalesong/api/status?protocolVersion=whalesong-memory/0.9' })
   assert.equal(status.res.status, 200)
   assert.equal(status.body.ok, true)
-  assert.equal(status.body.protocol.version, 'whalesong-memory/1.3')
+  assert.equal(status.body.protocol.version, 'whalesong-memory/1.5')
 
-  const good = await run(handler, { url: '/whalesong/api/cards?protocolVersion=whalesong-memory/1.3' })
+  const good = await run(handler, { url: '/whalesong/api/cards?protocolVersion=whalesong-memory/1.5' })
   assert.equal(good.res.status, 200)
-  assert.equal(good.body.protocolVersion, 'whalesong-memory/1.3')
+  assert.equal(good.body.protocolVersion, 'whalesong-memory/1.5')
+
+  // 旧客户端仍可用 1.3 / 1.4 协商；响应按服务端当前版本报 1.5。
+  const legacy = await run(handler, { url: '/whalesong/api/cards?protocolVersion=whalesong-memory/1.4' })
+  assert.equal(legacy.res.status, 200)
+  assert.equal(legacy.body.protocolVersion, 'whalesong-memory/1.5')
 })
 
 test('只读端点：/project、/plan/{id}、/served/{planId}、/recall、/search', async () => {

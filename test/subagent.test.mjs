@@ -480,3 +480,32 @@ test('v4.5 S18：child 回读走 egress 视图，status 白名单，写入强制
     assert.equal(childWrite.record.readFrom.planId, 'sha256:test')
   } finally { teardown(env) }
 })
+
+test('D15：memory_write 带 consultId 时继承 readFrom 并强制 subagent', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const consult = env.engine.recordConsultRound({
+      consultId: 'consult-d15',
+      childId: 'child-d15',
+      planId: 'sha256:plan-d15',
+      transport: 'agent-loop',
+      readFrom: { planId: 'sha256:plan-d15', revision: 12, recordIds: ['mem_a', 'mem_b'] },
+      status: 'ok',
+    })
+    assert.equal(consult.ok, true)
+    const written = env.engine.writeCandidate({
+      text: 'D15 代写继承测试',
+      request: { clientKind: 'local' },
+      consultId: 'consult-d15',
+      readFrom: { planId: 'sha256:forged', revision: 999, recordIds: [] },
+    })
+    assert.equal(written.ok, true)
+    assert.equal(written.record.partition, 'subagent')
+    assert.equal(written.record.readFrom.planId, 'sha256:plan-d15')
+    assert.equal(written.record.readFrom.revision, 12)
+    assert.deepEqual(written.record.readFrom.recordIds, ['mem_a', 'mem_b'])
+    const missing = env.engine.writeCandidate({ text: 'D15 缺失咨询', request: { clientKind: 'local' }, consultId: 'consult-nope' })
+    assert.equal(missing.reason, 'consult_not_found')
+  } finally { teardown(env) }
+})

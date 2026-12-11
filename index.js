@@ -6,14 +6,14 @@
  */
 import path from 'node:path'
 
-import { FishMemory } from './lib/engine.js?rev=71'
-import { detectEstimator } from './lib/estimator.js?rev=71'
-import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=71'
-import { requestFromSession, resolveRequest } from './lib/scope.js?rev=71'
-import { conversationAllowed } from './lib/egress.js?rev=71'
-import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=71'
-import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=71'
-import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=71'
+import { FishMemory } from './lib/engine.js?rev=72'
+import { detectEstimator } from './lib/estimator.js?rev=72'
+import { ROUTE_PREFIXES, createApiHandler } from './lib/api.js?rev=72'
+import { requestFromSession, resolveRequest } from './lib/scope.js?rev=72'
+import { conversationAllowed } from './lib/egress.js?rev=72'
+import { createEstimatorRegistry } from './lib/estimator-registry.js?rev=72'
+import { DIRECT_DRIVER, callDirectChat, directLlmConfig } from './lib/direct-llm.js?rev=72'
+import { AGENT_DRIVER, runAgentLoopConsult } from './lib/agent-driver.js?rev=72'
 
 export const name = 'dsh-whalesong'
 export const inject = ['tools', 'systemPrompt']
@@ -140,6 +140,45 @@ export function apply(ctx, config = {}) {
       }
     },
   })
+
+  // 多会话工作台：动手前先读。只在配置打开时注册，默认不打扰。
+  if (config.workboard && config.workboard.enabled === true) {
+    ctx.systemPrompt?.section?.({
+      name: 'workboard',
+      order: 21,
+      interpolate: false,
+      text: () => {
+        const command = String(config.workboard?.command ?? '').trim() || 'node scripts/workboard.mjs'
+        return [
+          '多会话工作台（动手前先读）',
+          '这个工作区可能同时开着几条会话。改代码或版本号前：',
+          `- 读：\`${command} read\``,
+          `- 认领：\`${command} claim --title "…" --files a.js,b.js\``,
+          `- 结束：\`${command} release --id … --status done\``,
+          `- 版本号：\`${command} bump --to x.y.z\`（必须先 claim；绕过用 --force --reason）`,
+          '不要手改 WORKBOARD.json；不要绕过 claim 改版本号。',
+        ].join('\n')
+      },
+    })
+  }
+
+  // 本地推送：只给当前会话看它没看过的工台/摄入事件；不唤醒、不推正文。
+  if (config.push && config.push.enabled === true) {
+    ctx.systemPrompt?.section?.({
+      name: 'push-events',
+      order: 22,
+      interpolate: false,
+      text: () => {
+        try {
+          const session = currentSession()
+          if (!session?.id) return ''
+          return engineFor().renderPushSection(session.id)
+        } catch {
+          return ''
+        }
+      },
+    })
+  }
 
   // ---------------------------------------------------------------- 工具
 
@@ -272,6 +311,7 @@ tool({
           recordIds: { type: 'array', items: { type: 'string' } },
         },
       },
+      consultId: { type: 'string', description: 'D15: inherit readFrom from this consultation, force subagent partition; caller readFrom is ignored.' },
       modelId: { type: 'string', description: 'Subagent model id (origin becomes subagent:<modelId>).' },
     },
     required: ['text'],
@@ -288,6 +328,7 @@ tool({
     apply: args?.apply === true,
     evidenceHints: Array.isArray(args?.evidenceHints) ? args.evidenceHints : [],
     readFrom: args?.readFrom && typeof args.readFrom === 'object' ? args.readFrom : null,
+    consultId: args?.consultId == null ? null : String(args.consultId),
     modelId: args?.modelId == null ? null : String(args.modelId),
     request: currentRequest(),
   }),

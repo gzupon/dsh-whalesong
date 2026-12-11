@@ -197,3 +197,26 @@ test('selectLayer：开销先占配额，剩余不够就丢记录', () => {
   assert.equal(picked.remainingTokens, 40)
   assert.deepEqual(picked.dropped, [{ id: 'b', reason: 'budget_low_priority' }])
 })
+
+test('budgetPlan：v8 每层上限只削不借，0 关闭该层', () => {
+  const full = budgetPlan(1000)
+  const capped = budgetPlan(1000, 'core', { recent: 0, index: 50 })
+  const byId = (rows, id) => rows.find((layer) => layer.id === id)
+  assert.equal(byId(capped.layers, 'recent').allocatedTokens, 0)
+  assert.equal(byId(capped.layers, 'index').allocatedTokens, 50)
+  assert.equal(byId(capped.layers, 'identity').allocatedTokens, byId(full.layers, 'identity').allocatedTokens)
+  assert.equal(byId(capped.layers, 'reserve').allocatedTokens, byId(full.layers, 'reserve').allocatedTokens)
+  const sum = capped.layers.reduce((total, layer) => total + layer.allocatedTokens, 0)
+  assert.ok(sum < 1000, '被削掉的额度不回借')
+})
+
+test('selectLayer：配额 0 的层整层关闭，usedTokens=0', () => {
+  const picked = selectLayer(
+    [{ id: 'a', text: 'aaa' }],
+    { allocatedTokens: 0, overheadTokens: 10, estimate: (text) => text.length },
+  )
+  assert.equal(picked.usedTokens, 0)
+  assert.equal(picked.overheadTokens, 0)
+  assert.equal(picked.text, '')
+  assert.deepEqual(picked.dropped, [{ id: 'a', reason: 'budget_low_priority' }])
+})

@@ -107,7 +107,7 @@ GET  <prefix>/prompt
 POST <prefix>/build   { "force": false }
 ```
 
-只读服务骨架（whalesong-memory/1.3）：
+只读服务骨架（whalesong-memory/1.5，兼容 1.3/1.4）：
 
 ```
 GET  <prefix>/project?taskText=…&clientKind=local|subagent|external&conversation=…
@@ -132,6 +132,7 @@ POST <prefix>/ingest    { "source": "session-transcript", "cursor": { "sessions"
 POST <prefix>/consult   { "task": "…", "model": "qwen-max" }   # 仅宿主插件；M1 pipe 501
 POST <prefix>/transcript { "planId": "sha256:…", "childId": "…", "transport": "agent-loop", "tokens": 2216, "readFrom": {} }
 POST <prefix>/bridge/say { "guest": "小灰", "speakerId": "…", "text": "…", "readFrom": {} }
+POST <prefix>/budget/settings { "promptBudgetTokens": 5500, "layerCaps": { "recent": 0 } }  # 0=关闭该层；null/省略=默认
 GET  <prefix>/transcript/sessions?timeline=…&limit=20
 GET  <prefix>/transcript/tail?sessionId=…&limit=20&maxChars=4000&includeEcho=false&speaker=owner
 ```
@@ -272,6 +273,29 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 `mcp/server.mjs` 是一个零依赖的 stdio MCP 服务，把 `whalesong.status / project / recall / search / consult / propose / confirm / ingest` 接到本机 HTTP API（详见 [mcp/README.md](mcp/README.md)）。`whalesong_consult` 只在宿主插件 HTTP 上可用；M1 服务进程没有 DSH ctx，pipe 模式返回 501。
 **不映射 `/transcript/tail`**：原文不出境、不出本机。配置模板在 `mcp/cordis.patch.yml`。
 
+## 多会话协作（WORKBOARD）
+
+同一个工作区可能同时开着几条会话，共享文件却不知道彼此在改什么。动手前先读工作台：
+
+```powershell
+node scripts/workboard.mjs read
+node scripts/workboard.mjs claim --title "协议收口" --files lib/protocol.js,test/api.test.mjs
+node scripts/workboard.mjs release --id wb-xxxx --status done
+node scripts/workboard.mjs bump --to 0.77.0
+node scripts/workboard.mjs bump --to 0.77.1 --force --reason "hotfix"
+```
+
+- 落盘 `WORKBOARD.json`（`whalesong/workboard@1`）：当前版本号 + active 认领。
+- `config.workboard.enabled=true` 时会自动在 systemPrompt 注入「先读」提示（默认关）；本机 profile 已打开。
+- 文件范围与别的 owner 重叠会拒 `workboard_conflict`；`*` 表示全仓。
+- **bump 有 gate**：默认要求当前 owner 有 active claim（`workboard_claim_required`）；`--force --reason "…"` 是唯一绕道，且版本必须严格递增（`version_not_increasing`）。
+- 并发写用同目录锁 + 临时文件改名，拿不到锁 `workboard_locked`。
+- 它只是约定与检测，不阻止绕过；但至少让「谁在改什么」有地方查。
+
+## 本地推送
+
+`push.enabled=true` 时，工作台 `claim/release/bump` 和摄入异常（新 stale / 新提案）会写一条事件到 `<stateDir>/push/events.jsonl`；每个会话在组装 systemPrompt 时取自己没看过的最近 5 条（≤400 字），取完推进游标。窗口 10 分钟，同事件按分钟去重。不推正文、不唤醒、不额外调模型。
+
 ## 边界
 
 - 不写 `dsh-fish` 的任何文件；默认不联网、不直接调模型。`driver=openai-http` 是显式可选直连（只发 egress 计划与任务，key 只从环境变量读，不带工具）；`driver=agent-loop` 自建真 Agent，计划进 systemPrompt、工具面收窄，绕过 subagent 容量/目录但保留 DSH 工具/会话；没有定时器、成长循环。
@@ -291,6 +315,6 @@ node scripts/serve.mjs --state-dir "$env:USERPROFILE\.dsh\whalesong" --fish-dir 
 - `docs/01-记忆投影设计-v4.4.md` — v4.4 历史正文
 - `docs/04-v4.5-增补稿-跨会话共享与千问代答.md` — v4.5 增补源
 - `docs/02-v4.2-实现对账.md` — 实现状态活台账（§54–§59 记口径与缺口）
-- ⚠️ 代码当前仍协商 `whalesong-memory/1.3`；v4.5 目标 1.5。S14–S23 / D14–D20 与三入口出境收口未完成前，别按 1.4/1.5 宣称。
-- `node --test` — 258 例
+- 代码当前协商 `whalesong-memory/1.5`（兼容 1.3/1.4）；v4.5 的 S14–S23 与 D18–D20 定义已落地。
+- `node --test` — 270 例
 - `node scripts/replay-plan.mjs <stateDir> [--task "…"]` — 计划回放：同输入同 planId/文本，打印耗时

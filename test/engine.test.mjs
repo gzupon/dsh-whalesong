@@ -24,6 +24,55 @@ function teardown({ fishRoot, stateDir }) {
   removeDir(stateDir)
 }
 
+test('estimator：本地注入无 modelId 时用引擎自己的 host 口径，不走 registry 回退', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const host = { kind: 'host_estimate', exact: false, version: 'test-host', estimate: (text) => String(text).length }
+    const registry = createEstimatorRegistry()
+    registry.register('some-model', fallbackEstimator())
+    const engine = new FishMemory({
+      stateDir: env.stateDir,
+      config: { fishDir: env.fishRoot },
+      now: () => NOW,
+      estimator: host,
+      estimators: registry,
+    })
+    const info = engine.promptInfo()
+    assert.equal(info.ok, true)
+    assert.equal(info.plan.estimator.kind, 'host_estimate')
+    assert.equal(info.plan.estimatorId, 'host_estimate/test-host')
+
+    // 带未知 model 时仍按 registry 回退，不静默用错口径（taskText 让这次不走缓存复用）。
+    const withModel = engine.promptInfo({ model: 'unknown-model', taskText: 'x' })
+    assert.equal(withModel.plan.estimator.kind, 'fallback_estimated')
+  } finally {
+    teardown(env)
+  }
+})
+
+test('setBudgetSettings：每层上限写 settings，plan 用 cap 且 planId 变', () => {
+  const env = setup()
+  try {
+    env.engine.build()
+    const before = env.engine.promptInfo({ taskText: 'x' })
+    const updated = env.engine.setBudgetSettings({ promptBudgetTokens: 2000, layerCaps: { recent: 0, index: 10 } })
+    assert.equal(updated.ok, true)
+    assert.equal(updated.budget.promptBudgetTokens, 2000)
+    const after = env.engine.promptInfo({ taskText: 'x' })
+    assert.notEqual(after.plan.planId, before.plan.planId)
+    const byId = (id) => after.plan.layers.find((layer) => layer.id === id)
+    assert.equal(byId('recent').allocatedTokens, 0)
+    assert.equal(byId('index').allocatedTokens, 10)
+    const status = env.engine.status()
+    assert.equal(status.budgetSettings.promptBudgetTokens, 2000)
+    assert.deepEqual(status.budgetSettings.layerCaps, { recent: 0, index: 10 })
+    assert.ok(status.budgetSettings.layerQuotas.identity > 0)
+  } finally {
+    teardown(env)
+  }
+})
+
 test('build：一次建三张卡，版本都是 v1，封存档落盘', () => {
   const env = setup()
   try {

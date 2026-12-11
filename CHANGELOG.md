@@ -3,6 +3,143 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
+## 0.84.0 — 2026-12-11
+
+D15 consultId 血缘继承：
+
+- `agent/consult.jsonl` 行新增 `readFrom`（planId/revision/recordIds），`recordConsultRound` 落盘时写入。
+- `memory_write` 新增 `consultId`：命中登记后强制 subagent、忽略调用方伪造的 readFrom，继承该轮血缘；查不到 `consult_not_found`。
+- 测试 269 → **270**；协议仍 1.5。
+
+## 0.83.0 — 2026-12-11
+
+本地推送（事件，不推正文，不唤醒）：
+
+- 事件源：工作台 `claim/release/bump`（CLI 写）、摄入新 stale / 新提案（build 写）。
+- 存储 `<stateDir>/push/events.jsonl`：同 kind+key+分钟去重，环形 500 条。
+- 注入：每个会话自己的 systemPrompt 段（order 22），取该会话游标后的最近 5 条 / ≤400 字；取完推进游标，不同会话互不抢。
+- 窗口 10 分钟；不推正文、不唤醒、不走微信桥、不额外调模型。
+- 配置 `push.enabled`（默认关；本机 profile 已开）；`status.push` 暴露条数与最近时间。
+- 测试 266 → 269。
+
+## 0.82.0 — 2026-12-11
+
+工作台 gate：
+
+- `bumpVersion` 默认要求 owner 有 active claim；没有 → `workboard_claim_required`。
+- 绕过必须 `--force --reason "…"`；缺 reason → `workboard_reason_required`；force 会记一条 done 审计任务（note=reason）。
+- 版本必须严格递增（semver）：相同或更低 → `version_not_increasing`。
+- CLI 支持 `--force / --reason`；systemPrompt 提示同步；claim 冲突检测保持。
+- 测试仍 266。
+
+## 0.81.0 — 2026-12-10
+
+会话标题（可读性）：
+
+- `transcriptSessions` 的 `title` 不再恒为 null：优先读 DSH 的 `storages/dsh-context/overview-cache.v3/shard-*.json` 里 `sessions[].values.title`；缓存里没有的会话，回退 `storages/session_projcache/sessions/<id>.json` 的 `record.rows.title.val`。
+- 只读元数据，不拿正文兜底；标题清洗空白、截 120 字；两处都缺/坏文件回 null。
+- 引擎把 `transcript.sessionsRoot`（或默认 `~/.dsh/sessions`）传给列表，缓存目录由它的父目录推出。
+- 测试 265 → 266。
+
+## 0.80.0 — 2026-12-10
+
+ingest missing 落账（数据完整性）：
+
+- 根因：`autoDiscardStale=true` 时 `isUsableProposal` 把 `propose_stale` 直接滤掉，missing 只进 `counts`，不落账 → 旧快照永远 active。
+- 行为：autoDiscardStale 时 missing 不再排队，直接把目标记录状态写成 `stale`（ledger status op，可逆、可查）；已 stale 不重复写；`retracted` 是终态，不参与 missing 统计。
+- `status.ingest` 新增 `staled`（本次真正落成 stale 的条数）；`proposals` 仍为 0。
+- 测试 264 → 265。
+
+## 0.79.4 — 2026-12-10
+
+相关层为 0 时标原因：
+
+- 相关层的候选只在有 `taskText` 时生成；本地注入没有任务文本，所以 `0/配额` 是正常态。
+- 计划预览里，`relevant` 若 used=0 且 dropped=0，行尾补「需任务文本」。
+- 测试仍 264；页面刷新后生效。
+
+## 0.79.3 — 2026-12-10
+
+三张卡不再永远显示「无封条」：
+
+- 这一行原来在没有 hash 时硬编码「无封条」；哈希封条 0.5.0 就删了，所以三张卡永远挂着同一句像告警的字。
+- 改为：有 hash 显示短哈希；没有则显示该卡自己的链校验状态（`status.verify[kind].ok` → 「链校验通过」/「链未校验」）。
+- 测试仍 264；页面刷新后生效。
+
+## 0.79.2 — 2026-12-10
+
+总览「失败」行修正：
+
+- 这一行以前直接显示 `state.notice`，连「预算已保存」这种成功提示也落在「失败」里。
+- 改为 `status.write.rejected` 的计数：0 显示「无」，否则「N 次拒写」；成功/失败提示仍走页面底部横幅。
+- 测试仍 264；页面刷新后生效。
+
+## 0.79.1 — 2026-12-10
+
+预算面板空值修复：
+
+- `obj()` 对 `null` 返回 `null` 而不是 `{}`；`status.budgetSettings.layerCaps` 默认是 `null`，页面读 `budgetCaps.identity` 直接炸。
+- 三处 `obj(...) || {}`：budgetInfo / budgetCaps / budgetQuotas；缺省配额时回退到计划层。
+- 测试仍 264；页面刷新后生效。
+
+## 0.79.0 — 2026-12-10
+
+每层预算上限（policy v8）：
+
+- `budgetPlan` 支持 `layerCaps`：只往下削、不往上借；0 = 整层关闭（usedTokens=0）；reserve 不参与。
+- `resolveBudget` / `#budgetOverrides` 接运行时设置：`settings.json.budget.promptBudgetTokens/layerCaps` 优先，配置给默认值。
+- 预算与 caps 进 `budgetConfig` 与 planId：改上限会让旧计划失效。
+- `POST /budget/settings`（写入口）；`status.budgetSettings` 暴露当前值、每层配额与上下限。
+- 页面「提示段预览」加预算调节器：总预算 + 每层上限（留空=默认，0=关闭）。
+- `selectLayer`：配额 0 或小于层头开销 → 整层关闭，不再记 overhead。
+- 测试 263 → 264。
+
+## 0.78.1 — 2026-12-10
+
+本地注入不再被 registry 回退顶掉：
+
+- 根因：`#estimatorFor` 对本地注入（无 modelId）也走 `registry.resolve(null)`，registry 对空 key 返回保守回退 → `status.estimator` 是 host，`plan.estimator` 却是 fallback。
+- 修法：无 modelId 时直接用引擎探测到的 estimator；只有显式 modelId 才查 registry（未知仍回退 + `unknown_estimator`）。
+- 测试 260 → 261。
+
+## 0.78.0 — 2026-12-10
+
+工作台「进门先看」：
+
+- 新增 systemPrompt 段 `workboard`（order 21）：`config.workboard.enabled=true` 时注入「先 read / claim / release / bump」约定；默认关。
+- 配置模板补 `workboard.enabled/command`；本机 profile 打开，重载后已生效。
+- 重载验证：协议 1.5；`/transcript/tail` 12 条里 8 条 assistant（0.76.1 结构修复生效）；新提示段已出现在组装结果里。
+- 工作台自用：claim → bump 0.78.0 → release done，全程走 CLI。
+- 测试仍 260。
+
+## 0.77.0 — 2026-12-10
+
+多会话同步：跨会话模型面 + 共享工作台（S24/S25）：
+
+- S24：`assistant/message` 双形状抽取（`data.message.content` / `data.message.source`），跨会话 tail 不再只回 user；真实会话 43 → 256 条。
+- S25：新增 `lib/workboard.js` + `scripts/workboard.mjs` + `WORKBOARD.json`（`whalesong/workboard@1`）——版本号、任务认领、文件冲突检测，同目录锁 + 原子写。
+- 设计文档 v4.5 补 §24.9/§24.10 与 S19–S25 清单。
+- 测试 259 → 260。
+
+## 0.76.1 — 2026-12-10
+
+原文摄入认 assistant 的真实结构：
+
+- `extractTranscriptMessages` 的 `messageText` 兼容 `data.message.content`（assistant/message 真正把消息包在 `data.message` 里）；以前只认 `data.content`，导致 assistant 全部被当空文本丢掉。
+- `sourceOf` 同时读 `data.source` 与 `data.message.source`，assistant 的 provider/model 不再丢。
+- 真实会话验证：`session-bfaf183d…` 从 43 条（全 owner）变为 256 条 = 50 owner + 206 model。
+- 测试 258 → 259。
+
+## 0.76.0 — 2026-12-10
+
+协议收口（whalesong-memory/1.3 → 1.5）：
+
+- `PROTOCOL_VERSION` 升 1.5；`SUPPORTED_PROTOCOLS` 兼容 1.3 / 1.4 / 1.5，旧客户端仍可协商。
+- `STORAGE_SCHEMA` 补 `consult@1`（0.71.4 落盘漏报）。
+- 设计文档 §18.3 补 D18–D20 定义（三个都已在 0.71.3–0.72.0 修掉）。
+- README/设计文档头部与 §16 同步；api/service-process 测试断言更新。
+- 测试仍 258。
+
 ## 0.75.1 — 2026-12-10
 
 页面晋升错误/版本号：

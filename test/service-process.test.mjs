@@ -44,7 +44,7 @@ test('service：named pipe 上跑同一套 API；无 pipe/port 拒绝', async ()
     assert.equal(response.status, 200)
     const body = JSON.parse(response.body)
     assert.equal(body.api, 4)
-    assert.equal(body.protocolVersion, 'whalesong-memory/1.3')
+    assert.equal(body.protocolVersion, 'whalesong-memory/1.5')
     assert.equal(body.initialized, false)
 
     // 服务进程持有租约：另一个进程的引擎只能读、不能写。

@@ -162,3 +162,31 @@ test('transcript-ingest：旧 agent transcript 文件名也能识别 consult chi
     assert.deepEqual(rows.map((row) => row.sessionId), ['s1'])
   } finally { removeDir(root); removeDir(state) }
 })
+
+test('transcript-ingest：assistant/message 的 data.message.content 也能抽出来', () => {
+  const root = tempDir('sessions-'); const state = tempDir('state-')
+  try {
+    writeSession(root, 's5', [
+      header,
+      { type: 'user/message', seq: 1, time: T0 + 1000, data: { content: [{ type: 'text', text: '你说呢' }], source: { kind: 'user' } } },
+      {
+        type: 'assistant/message', seq: 2, time: T0 + 1001,
+        data: {
+          turn: 1,
+          step: 1,
+          message: {
+            role: 'assistant',
+            content: [{ type: 'text', text: '我觉得行' }, { type: 'tool-call', id: 'c1', name: 'x' }],
+            source: { kind: 'model', provider: 'deepseek-account', model: 'deepseek-flash' },
+          },
+        },
+      },
+    ])
+    const result = ingestTranscripts({ sessionsRoot: root, stateDir: state, now: '2026-12-05T00:00:00Z' })
+    assert.equal(result.pointers, 2)
+    const rows = fs.readFileSync(path.join(state, 'transcripts', 'index.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    const asst = rows.find((row) => row.role === 'assistant')
+    assert.equal(asst.speaker, 'model')
+    assert.equal(asst.speakerId, 'deepseek-account/deepseek-flash')
+  } finally { removeDir(root); removeDir(state) }
+})
