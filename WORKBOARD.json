@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
   "version": "0.89.1",
-  "updatedAt": "2026-12-11T05:11:14.775Z",
+  "updatedAt": "2026-12-11T05:11:48.004Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -329,9 +329,9 @@
         "CHANGELOG.md",
         "README.md"
       ],
-      "status": "claimed",
+      "status": "done",
       "at": "2026-12-11T05:10:59.108Z",
-      "closedAt": null,
+      "closedAt": "2026-12-11T05:11:48.004Z",
       "note": null
     }
   ]
