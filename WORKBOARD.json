@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
   "version": "0.90.0",
-  "updatedAt": "2026-12-11T05:58:45.358Z",
+  "updatedAt": "2026-12-11T05:59:28.781Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -352,9 +352,9 @@
         "docs/02-v4.2-实现对账.md",
         "README.md"
       ],
-      "status": "claimed",
+      "status": "done",
       "at": "2026-12-11T05:58:34.161Z",
-      "closedAt": null,
+      "closedAt": "2026-12-11T05:59:28.781Z",
       "note": null
     }
   ]
