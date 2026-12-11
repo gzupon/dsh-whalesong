@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
-  "version": "0.88.0",
-  "updatedAt": "2026-12-11T05:08:18.018Z",
+  "version": "0.89.0",
+  "updatedAt": "2026-12-11T05:09:51.859Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -300,6 +300,23 @@
       "status": "done",
       "at": "2026-12-11T05:05:09.021Z",
       "closedAt": "2026-12-11T05:08:18.018Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxij0ch3-8ay5",
+      "title": "ledger 归档格式/快照/血缘索引",
+      "owner": "session-bfaf183d-7735-41bd-853c-71e58f13457a",
+      "files": [
+        "lib/ledger-archive.js",
+        "lib/ledger.js",
+        "test/ledger-archive.test.mjs",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md",
+        "README.md"
+      ],
+      "status": "claimed",
+      "at": "2026-12-11T05:09:07.239Z",
+      "closedAt": null,
       "note": null
     }
   ]

@@ -3,7 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
-## 0.88.0 — 2026-12-11
+## 0.89.0 — 2026-12-11
+
+ledger 旁路归档：
+
+- 新增 `lib/ledger-archive.js`：segment 文件 + snapshot + `recordId/alias → segment/offset` 索引 + manifest。
+- 只读 `ledger.jsonl`，不裁剪、不移动、不覆盖；原账本字节不变。
+- `readLedgerArchive` 可重放归档；测试与原件 replay 等价，alias 可反查。
+- 未接读路径/API，未启用冷存。测试 281 → **283**。
 
 保留期：
 
