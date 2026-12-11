@@ -735,3 +735,32 @@ test('PATCH /records/{id}/egress：记录级授权入口', async () => {
   assert.equal(seen.id, 'mem_1')
   assert.equal(seen.allow, true)
 })
+
+test('D16：capture 成功时 API 把 pendingId 传给 noteBridgeCapture', async () => {
+  const dir = tempDir('api-d16-')
+  try {
+    const seen = []
+    const engine = {
+      stateDir: dir,
+      bridgeSay: () => ({ ok: true, pending: { id: 'pending-d16' } }),
+      noteBridgeCapture: (input) => { seen.push(input); return { ok: true } },
+    }
+    const handler = createApiHandler({
+      engineFor: () => engine,
+      config: { bridge: { enabled: true, token: 'bt', captureUrl: 'http://127.0.0.1:17322/say' } },
+      fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true }) }),
+    })
+    const result = await run(handler, {
+      method: 'POST',
+      url: '/whalesong/api/bridge/say',
+      headers: { authorization: 'Bearer bt' },
+      body: JSON.stringify({ guest: '小灰', text: 'D16' }),
+    })
+    assert.equal(result.body.capture.ok, true)
+    assert.equal(seen.length, 1)
+    assert.equal(seen[0].pendingId, 'pending-d16')
+    assert.equal(seen[0].guest, '小灰')
+  } finally {
+    removeDir(dir)
+  }
+})

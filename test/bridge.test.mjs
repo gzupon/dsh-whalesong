@@ -189,3 +189,30 @@ test('回读：build 后 voice 事件在 subagent 分区，核心计划看不到
     removeDir(stateDir)
   }
 })
+
+test('D16：capture 成功按 pendingId 撤掉本地兜底候选，失败保留', () => {
+  const env = setup({ config: { bridge: { enabled: true, token: 't' } } })
+  try {
+    const first = env.engine.bridgeSay({ guest: '小灰', text: 'capture 成功这一条' })
+    assert.equal(first.ok, true)
+    assert.equal(readPendingWrites(env.stateDir).length, 1)
+    const captured = env.engine.noteBridgeCapture({
+      capture: { ok: true, status: 200 },
+      guest: '小灰',
+      pendingId: first.pending.id,
+    })
+    assert.equal(captured.ok, true)
+    assert.equal(captured.removedPending, 0)
+    assert.equal(readPendingWrites(env.stateDir).length, 0)
+
+    const second = env.engine.bridgeSay({ guest: '小灰', text: 'capture 失败这一条' })
+    const failed = env.engine.noteBridgeCapture({
+      capture: { ok: false, reason: 'capture_unavailable' },
+      guest: '小灰',
+      pendingId: second.pending.id,
+    })
+    assert.equal(failed.ok, true)
+    assert.equal(failed.removedPending, null)
+    assert.equal(readPendingWrites(env.stateDir).length, 1)
+  } finally { teardown(env) }
+})
