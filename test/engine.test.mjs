@@ -945,3 +945,15 @@ test('S17：M0 写 service 租约；别的活 PID 持有则写入 service_locked
     assert.equal(outside.status().service.mode, 'm1')
   } finally { teardown(env) }
 })
+
+test('S17：外部 commit.lock 持有者挡住引擎 build', () => {
+  const env = setup()
+  try {
+    fs.writeFileSync(path.join(env.stateDir, 'commit.lock'), JSON.stringify({
+      schema: 'whalesong/lock@1',
+      pid: process.ppid,
+      at: new Date().toISOString(),
+    }), 'utf8')
+    assert.equal(env.engine.build().reason, 'service_locked')
+  } finally { teardown(env) }
+})

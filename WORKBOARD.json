@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
-  "version": "0.84.0",
-  "updatedAt": "2026-12-11T04:49:18.884Z",
+  "version": "0.85.0",
+  "updatedAt": "2026-12-11T04:53:10.325Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -224,6 +224,23 @@
       "status": "done",
       "at": "2026-12-11T04:46:27.066Z",
       "closedAt": "2026-12-11T04:49:18.884Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxiidwkt-3tcp",
+      "title": "S17 引擎统一 commit 锁",
+      "owner": "session-bfaf183d-7735-41bd-853c-71e58f13457a",
+      "files": [
+        "lib/lock.js",
+        "lib/engine.js",
+        "test/engine.test.mjs",
+        "CHANGELOG.md",
+        "docs/02-v4.2-实现对账.md",
+        "README.md"
+      ],
+      "status": "claimed",
+      "at": "2026-12-11T04:51:40.205Z",
+      "closedAt": null,
       "note": null
     }
   ]

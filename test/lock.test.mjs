@@ -44,6 +44,23 @@ test('lock：陈旧锁按 ttl 回收；释放只删自己那把', () => {
   }
 })
 
+test('lock：同进程重入不抢外层锁，release 是 no-op', () => {
+  const dir = tempDir('whale-lock-')
+  try {
+    const outer = acquireFileLock(dir)
+    assert.equal(outer.ok, true)
+    const inner = acquireFileLock(dir, { reentrant: true })
+    assert.equal(inner.ok, true)
+    assert.equal(inner.reentrant, true)
+    inner.release()
+    assert.equal(fs.existsSync(lockPath(dir)), true)
+    outer.release()
+    assert.equal(fs.existsSync(lockPath(dir)), false)
+  } finally {
+    removeDir(dir)
+  }
+})
+
 test('lock：withFileLock 拿不到锁不执行，拿到才执行', () => {
   const dir = tempDir('whale-lock-')
   try {

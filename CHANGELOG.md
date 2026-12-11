@@ -3,7 +3,14 @@
 > **0.1.0 是第一个正式版本。** 之前的 0.2.0 / 0.3.0 / 0.4.0 全部按废案处理：
 > 代码、文档、契约层、多套人设包、设置页与 HTTP 路由都不再保留，也不做迁移。
 
-## 0.84.0 — 2026-12-11
+## 0.85.0 — 2026-12-11
+
+S17 引擎统一 commit 锁：
+
+- `acquireFileLock` 增加同进程 `reentrant`；API 外层锁 + 引擎内层锁不互抢，内层 release no-op。
+- `#commitGate` 统一拿 `commit.lock`，覆盖 build/write/confirm/revise/retract/egress/resolve/purge/promote/review/ingest/consult-round/handoff；同步 commit 后 microtask 释放。
+- `recordConsultRound` 也过闸门，L3/consult 登记不再绕过锁。
+- 新增外部锁挡住引擎 build、同进程重入测试；测试 270 → **272**；协议仍 1.5。
 
 D15 consultId 血缘继承：
 
