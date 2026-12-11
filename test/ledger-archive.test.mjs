@@ -57,6 +57,13 @@ test('ledger-archive：切 segment、物化 snapshot、保留原账本', () => {
     const viaAlias = findArchivedRecord(dir, 'mem_a')
     assert.equal(viaAlias.id, 'mem_b')
     assert.equal(viaAlias.op, 'status')
+
+    // 索引查询不该依赖 snapshot：删掉它，按 id 仍能命中。
+    fs.rmSync(ledgerArchivePaths(dir).snapshot)
+    const withoutSnapshot = findArchivedRecord(dir, 'mem_b')
+    assert.equal(withoutSnapshot.op, 'status')
+    assert.equal(withoutSnapshot.entry.status, 'stale')
+    assert.equal(ledgerArchiveStatus(dir).segments, 2)
   } finally { removeDir(dir) }
 })
 

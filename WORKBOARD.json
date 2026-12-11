@@ -1,7 +1,7 @@
 {
   "schema": "whalesong/workboard@1",
-  "version": "0.89.0",
-  "updatedAt": "2026-12-11T05:10:43.356Z",
+  "version": "0.89.1",
+  "updatedAt": "2026-12-11T05:11:14.775Z",
   "tasks": [
     {
       "id": "wb-mxh3pyqi-bump",
@@ -317,6 +317,21 @@
       "status": "done",
       "at": "2026-12-11T05:09:07.239Z",
       "closedAt": "2026-12-11T05:10:43.356Z",
+      "note": null
+    },
+    {
+      "id": "wb-mxij2qsk-147u",
+      "title": "ledger 归档索引去 snapshot 依赖",
+      "owner": "session-bfaf183d-7735-41bd-853c-71e58f13457a",
+      "files": [
+        "lib/ledger-archive.js",
+        "test/ledger-archive.test.mjs",
+        "CHANGELOG.md",
+        "README.md"
+      ],
+      "status": "claimed",
+      "at": "2026-12-11T05:10:59.108Z",
+      "closedAt": null,
       "note": null
     }
   ]
